@@ -1,83 +1,104 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ClockScreen } from "../screens/ClockScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import ScheduleCalendarTab from "../screens/ScheduleCalendarTab";
 import AppBackground from "./AppBackground";
 import { Tabs } from "../components/Tabs";
+import { Icon } from "../components/Icon";
 import weLogo from "../assets/welogo.png";
 import "./EmployeeMobileShell.css";
 import { useTheme } from "../theme/context";
 
-function TabIcon({ type }) {
-  const common = {
-    width: "20",
-    height: "20",
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "2",
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": "true",
-  };
+const TAB_COPY = {
+  clock: { title: (name) => `Welcome, ${name}`, description: "Check in when you start and check out before you leave." },
+  schedule: { title: () => "My Plan", description: "Your assigned work and locations for the month." },
+  leave: { title: () => "Leave", description: "Apply for leave and follow the approval status." },
+  history: { title: () => "Attendance Logs", description: "Your sessions, on-time record and overtime." },
+  settings: { title: () => "My Profile", description: "Account details and app preferences." },
+};
 
-  const paths = {
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    schedule: (
-      <>
-        <path d="M7 3v4M17 3v4M4 9h16" />
-        <rect x="4" y="5" width="16" height="16" rx="3" />
-        <path d="M8 13h3M8 17h5" />
-      </>
-    ),
-    leave: (
-      <>
-        <path d="M7 4h7l4 4v12H7z" />
-        <path d="M14 4v5h5M9 14h6M9 17h4" />
-      </>
-    ),
-    history: (
-      <>
-        <path d="M5 5v5h5" />
-        <path d="M5.5 10A7 7 0 1 0 8 5.7" />
-        <path d="M12 8v5l3 2" />
-      </>
-    ),
-    settings: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c1.8-4 4.5-6 8-6s6.2 2 8 6" />
-      </>
-    ),
-    sun: (
-      <>
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-      </>
-    ),
-    moon: (
-      <path d="M21 14.5A7.5 7.5 0 0 1 9.5 3a8.5 8.5 0 1 0 11.5 11.5Z" />
-    ),
-    logout: (
-      <>
-        <path d="M10 17l5-5-5-5" />
-        <path d="M15 12H3" />
-        <path d="M21 3v18" />
-      </>
-    ),
-  };
+function ConfirmSheet({ open, title, message, confirmLabel, onConfirm, onCancel }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onCancel]);
 
-  return <svg {...common}>{paths[type]}</svg>;
+  if (!open) return null;
+  return (
+    <div className="we-m-sheetBackdrop" onClick={onCancel}>
+      <div
+        className="we-m-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="we-m-sheet-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="we-m-sheetTitle" id="we-m-sheet-title">{title}</div>
+        <div className="we-m-sheetText">{message}</div>
+        <div className="we-m-sheetActions">
+          <button type="button" className="we-m-btn ghost" onClick={onCancel}>Cancel</button>
+          <button type="button" className="we-m-btn danger" onClick={onConfirm} autoFocus>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfilePanel({ user, theme, onToggleTheme, onSignOut }) {
+  const name = String(user?.username || "—");
+  const rows = [
+    { icon: "user", label: "Username", value: name },
+    { icon: "briefcase", label: "Role", value: user?.role || "—" },
+    { icon: "id", label: "Employee ID", value: user?.employeeId ?? "—" },
+  ];
+
+  return (
+    <div className="we-m-stack">
+      <section className="we-m-card">
+        <div className="we-m-cardHead">
+          <div className="we-m-cardTitle">Account</div>
+          <div className="we-m-cardSub">Signed in on this device</div>
+        </div>
+        <div className="we-m-rows">
+          {rows.map((r) => (
+            <div key={r.label} className="we-m-row">
+              <span className="we-m-rowIcon"><Icon name={r.icon} size={18} /></span>
+              <span className="we-m-rowLabel">{r.label}</span>
+              <span className="we-m-rowValue">{String(r.value)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="we-m-card">
+        <div className="we-m-cardHead">
+          <div className="we-m-cardTitle">Preferences</div>
+        </div>
+        <button type="button" className="we-m-row is-button" onClick={onToggleTheme}>
+          <span className="we-m-rowIcon"><Icon name={theme === "dark" ? "moon" : "sun"} size={18} /></span>
+          <span className="we-m-rowLabel">Appearance</span>
+          <span className="we-m-rowValue">{theme === "dark" ? "Dark" : "Light"}</span>
+          <span className={`we-m-switch ${theme === "dark" ? "is-on" : ""}`} aria-hidden="true"><span /></span>
+        </button>
+      </section>
+
+      <button type="button" className="we-m-btn danger block" onClick={onSignOut}>
+        <Icon name="logout" size={18} /> Sign out
+      </button>
+      <div className="we-m-foot">
+        Forgot your password? Ask your administrator to reset it.
+      </div>
+    </div>
+  );
 }
 
 export default function EmployeeMobileShell({ user, logout }) {
   const [tab, setTab] = useState("clock");
+  const [summaries, setSummaries] = useState({});
+  const [confirmOut, setConfirmOut] = useState(false);
   const { theme, toggleTheme } = useTheme();
 
   function onAuthError() {
@@ -85,178 +106,148 @@ export default function EmployeeMobileShell({ user, logout }) {
     logout();
   }
 
-  const tabs = [
-    { key: "clock", label: "Home", icon: <TabIcon type="clock" />, accent: "#26e0a4" },
-    { key: "schedule", label: "Plan", icon: <TabIcon type="schedule" />, accent: "#f2c94c" },
-    { key: "leave", label: "Leave", icon: <TabIcon type="leave" />, accent: "#ff6b8a" },
-    { key: "history", label: "Logs", icon: <TabIcon type="history" />, accent: "#ff9d42" },
-    { key: "settings", label: "Me", icon: <TabIcon type="settings" />, accent: "#5db9ff" },
-  ];
-  const roleLabel = String(user?.role || "Worker");
-  const userLabel = String(user?.username || "worker");
-  const avatarLabel = userLabel.slice(0, 1).toUpperCase() || "W";
+  // Each screen reports its own real numbers for the header cards.
+  const reportSummary = useCallback((key, items) => {
+    setSummaries((prev) => {
+      const next = JSON.stringify(items || []);
+      if (JSON.stringify(prev[key] || []) === next) return prev;
+      return { ...prev, [key]: items || [] };
+    });
+  }, []);
+  const onClockSummary = useCallback((items) => reportSummary("clock", items), [reportSummary]);
+  const onScheduleSummary = useCallback((items) => reportSummary("schedule", items), [reportSummary]);
+  const onLeaveSummary = useCallback((items) => reportSummary("leave", items), [reportSummary]);
+  const onHistorySummary = useCallback((items) => reportSummary("history", items), [reportSummary]);
+  const closeConfirm = useCallback(() => setConfirmOut(false), []);
 
-  const activeTab = useMemo(() => {
-    const tabContent = {
-      clock: {
-        title: `Welcome, ${userLabel}`,
-        description: "Location ready. Mark your attendance for today.",
-        highlights: [
-          { label: "Present", value: "13" },
-          { label: "Absent", value: "02" },
-          { label: "Late in", value: "04" },
-        ],
-      },
-      schedule: {
-        title: "Attendance",
-        description: "Review assigned work, location, and this month's plan.",
-        highlights: [
-          { label: "Month", value: "APR" },
-          { label: "Shift", value: "General" },
-          { label: "Status", value: "Ready" },
-        ],
-      },
-      leave: {
-        title: "Leave Details",
-        description: "Submit requests and follow approval status.",
-        highlights: [
-          { label: "Available", value: "25" },
-          { label: "Applied", value: "05" },
-          { label: "Pending", value: "01" },
-        ],
-      },
-      history: {
-        title: "Reports",
-        description: "Review sessions, overtime, and attendance records.",
-        highlights: [
-          { label: "Present", value: "13" },
-          { label: "Absent", value: "02" },
-          { label: "Late in", value: "04" },
-        ],
-      },
-      settings: {
-        title: "Profile",
-        description: "See account details and keep your mobile settings.",
-        highlights: [
-          { label: "Role", value: roleLabel },
-          { label: "Team", value: "WE" },
-          { label: "Access", value: "Active" },
-        ],
-      },
-    };
-    return tabContent[tab] || tabContent.clock;
-  }, [roleLabel, tab, userLabel]);
+  const tabs = [
+    { key: "clock", label: "Home", icon: <Icon name="clock" /> },
+    { key: "schedule", label: "Plan", icon: <Icon name="schedule" /> },
+    { key: "leave", label: "Leave", icon: <Icon name="leave" /> },
+    { key: "history", label: "Logs", icon: <Icon name="history" /> },
+    { key: "settings", label: "Me", icon: <Icon name="user" /> },
+  ];
+
+  const userLabel = String(user?.username || "worker");
+  const roleLabel = String(user?.role || "Worker");
+  const avatarLabel = userLabel.slice(0, 1).toUpperCase() || "W";
+  const copy = TAB_COPY[tab] || TAB_COPY.clock;
+
+  const highlights = useMemo(() => {
+    if (tab === "settings") {
+      return [
+        { label: "Role", value: roleLabel },
+        { label: "Employee ID", value: user?.employeeId ?? "—" },
+        { label: "Theme", value: theme === "dark" ? "Dark" : "Light" },
+      ];
+    }
+    return summaries[tab] || [];
+  }, [roleLabel, summaries, tab, theme, user?.employeeId]);
 
   const dateLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat("en-SG", {
-        weekday: "short",
-        day: "2-digit",
-        month: "short",
-      }).format(new Date()),
+    () => new Intl.DateTimeFormat("en-SG", { weekday: "short", day: "2-digit", month: "short" }).format(new Date()),
     [],
   );
-
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
     if (hour < 18) return "Good afternoon";
     return "Good evening";
   }, []);
-  const activeAccent = tabs.find((item) => item.key === tab)?.accent || "#60a5fa";
 
   return (
     <div className="we-mobile-stage">
       <AppBackground />
-      <div className="we-mobile-phone" style={{ "--mobile-accent": activeAccent }}>
+      <div className="we-mobile-phone">
         <div className="we-mobile-shellMain">
-          <div className="we-mobile-statusbar" aria-hidden="true">
-            <span className="we-mobile-statusTime">{dateLabel}</span>
-            <span className="we-mobile-statusDots">
-              <span />
-              <span />
-              <span />
-            </span>
-          </div>
-
-          <div className="we-mobile-header">
+          <header className="we-mobile-header">
             <div className="we-mobile-headerRow">
-              <a
-                className="we-mobile-brand"
-                href="https://www.we-engineering.net/"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open WE Engineering website"
-              >
+              <div className="we-mobile-brand">
                 <div className="we-mobile-brandMarkWrap">
-                  <img src={weLogo} alt="WE Logo" className="we-mobile-brandMark" />
+                  <img src={weLogo} alt="" className="we-mobile-brandMark" />
                 </div>
                 <div className="we-mobile-userMeta">
                   <div className="we-mobile-kicker">WE Attendance</div>
                   <div className="we-mobile-user">{userLabel}</div>
                 </div>
-              </a>
+              </div>
 
               <div className="we-mobile-actions">
-                <button type="button" className="we-mobile-themeSwitch" onClick={toggleTheme} aria-label="Toggle theme">
-                  <TabIcon type={theme === "dark" ? "sun" : "moon"} />
+                <button
+                  type="button"
+                  className="we-mobile-iconBtn"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                >
+                  <Icon name={theme === "dark" ? "sun" : "moon"} />
                 </button>
-                <button type="button" className="we-mobile-logout" onClick={logout} aria-label="Log out">
-                  <TabIcon type="logout" />
-                </button>
-                <div className="we-mobile-avatar" aria-hidden="true">
+                <button
+                  type="button"
+                  className="we-mobile-avatar"
+                  onClick={() => setTab("settings")}
+                  aria-label="Open my profile"
+                >
                   {avatarLabel}
-                </div>
+                </button>
               </div>
             </div>
 
             <div className="we-mobile-hero">
-              <div className="we-mobile-heroCopy">
-                <div className="we-mobile-heroEyebrow">{greeting}</div>
-                <div className="we-mobile-heroTitle">{activeTab.title}</div>
-                <div className="we-mobile-heroSub">{activeTab.description}</div>
-              </div>
-              <div className="we-mobile-heroDate">
-                <span className="we-mobile-heroDateLabel">Today</span>
-                <strong>{dateLabel}</strong>
-              </div>
+              <div className="we-mobile-heroEyebrow">{tab === "clock" ? `${greeting} · ${dateLabel}` : dateLabel}</div>
+              <h1 className="we-mobile-heroTitle">{copy.title(userLabel)}</h1>
+              <p className="we-mobile-heroSub">{copy.description}</p>
             </div>
 
-            <div className="we-mobile-highlightGrid">
-              {activeTab.highlights.map((item) => (
-                <div key={item.label} className="we-mobile-highlightCard">
-                  <div className="we-mobile-highlightLabel">{item.label}</div>
-                  <div className="we-mobile-highlightValue">{item.value}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+            {highlights.length > 0 ? (
+              <div className="we-mobile-highlightGrid">
+                {highlights.map((item) => (
+                  <div key={item.label} className={`we-mobile-highlightCard ${item.tone ? `is-${item.tone}` : ""}`}>
+                    <div className="we-mobile-highlightLabel">{item.label}</div>
+                    <div className="we-mobile-highlightValue">{String(item.value)}</div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </header>
 
-          <div className={`we-mobile-content is-${tab}`}>
-            {tab === "clock" && <ClockScreen onAuthError={onAuthError} user={user} />}
-            {tab === "schedule" && <ScheduleCalendarTab user={user} onAuthError={onAuthError} />}
+          <main className={`we-mobile-content is-${tab}`}>
+            {tab === "clock" && <ClockScreen onAuthError={onAuthError} user={user} embedded onSummary={onClockSummary} />}
+            {tab === "schedule" && (
+              <ScheduleCalendarTab user={user} onAuthError={onAuthError} embedded onSummary={onScheduleSummary} />
+            )}
             {tab === "leave" && (
               <SettingsScreen
                 user={user}
                 initialTab="leave"
                 showAccountTab={false}
                 showLeaveTab
+                embedded
+                onSummary={onLeaveSummary}
               />
             )}
-            {tab === "history" && <HistoryScreen onAuthError={onAuthError} />}
+            {tab === "history" && <HistoryScreen onAuthError={onAuthError} embedded onSummary={onHistorySummary} />}
             {tab === "settings" && (
-              <SettingsScreen
+              <ProfilePanel
                 user={user}
-                initialTab="account"
-                showAccountTab
-                showLeaveTab={false}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onSignOut={() => setConfirmOut(true)}
               />
             )}
-          </div>
+          </main>
         </div>
 
         <Tabs tab={tab} setTab={setTab} items={tabs} variant="contained" />
       </div>
+
+      <ConfirmSheet
+        open={confirmOut}
+        title="Sign out?"
+        message="You will need your username and password to sign in again."
+        confirmLabel="Sign out"
+        onConfirm={logout}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }

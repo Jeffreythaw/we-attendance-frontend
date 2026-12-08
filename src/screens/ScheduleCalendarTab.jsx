@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { schedulesApi } from "../api/schedules";
 import { Card } from "../components/Card";
+import { Icon } from "../components/Icon";
 
 const SG_TZ = "Asia/Singapore";
 const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -69,7 +70,7 @@ function toneClassForEntry(entry) {
   return `tone-${tone}`;
 }
 
-export default function ScheduleCalendarTab({ user, onAuthError }) {
+export default function ScheduleCalendarTab({ user, onAuthError, embedded = false, onSummary }) {
   const role = String(user?.role || "").toLowerCase();
   const isAdmin = role === "admin";
   const isSupervisor = role === "supervisor";
@@ -293,9 +294,22 @@ export default function ScheduleCalendarTab({ user, onAuthError }) {
     }
   }
 
+  useEffect(() => {
+    if (!onSummary) return;
+    const [y, m] = monthIso.split("-").map(Number);
+    const shortMonth = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: SG_TZ }).format(new Date(Date.UTC(y, m - 1, 1)));
+    onSummary([
+      { label: "Month", value: shortMonth },
+      { label: "This month", value: String(entries.length) },
+      { label: "Selected day", value: String(selectedEntries.length) },
+    ]);
+  }, [onSummary, monthIso, entries.length, selectedEntries.length]);
+
   return (
-    <div className="we-cal-root">
+    <div className={`we-cal-root ${embedded ? "is-embedded" : ""}`}>
       <Card className="we-glass-card">
+        {!embedded ? (
+        <>
         <div className="we-cal-head">
           <div>
             <div className="we-cal-title">Schedule Calendar</div>
@@ -320,11 +334,18 @@ export default function ScheduleCalendarTab({ user, onAuthError }) {
             <div className="we-cal-mobileValue">{selectedEntries.length}</div>
           </div>
         </div>
+        </>
+        ) : null}
 
         <div className="we-cal-toolbar">
-          <button type="button" className="we-cal-nav" onClick={() => setMonthIso((m) => shiftMonth(m, -1))}>‹</button>
+          <button type="button" className="we-cal-nav" onClick={() => setMonthIso((m) => shiftMonth(m, -1))} aria-label="Previous month">‹</button>
           <div className="we-cal-monthLabel">{monthLabel}</div>
-          <button type="button" className="we-cal-nav" onClick={() => setMonthIso((m) => shiftMonth(m, 1))}>›</button>
+          <button type="button" className="we-cal-nav" onClick={() => setMonthIso((m) => shiftMonth(m, 1))} aria-label="Next month">›</button>
+          {embedded ? (
+            <button type="button" className="we-cal-nav we-cal-refreshIcon" onClick={loadEntries} disabled={busy} aria-label="Refresh plan">
+              <Icon name="refresh" size={18} />
+            </button>
+          ) : null}
           {(isAdmin || isSupervisor) ? (
             <select value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)} className="we-cal-filter">
               <option value="">All workers</option>
@@ -375,7 +396,7 @@ export default function ScheduleCalendarTab({ user, onAuthError }) {
 
       <Card className="we-glass-card">
         <div className="we-cal-title">Selected Date Schedule • {selectedDay}</div>
-        <div className="we-cal-sub">Role: {isAdmin ? "Admin" : isSupervisor ? "Supervisor" : "Worker"} {canEditEntries ? "• Edit allowed" : "• Read only"}</div>
+        {!embedded ? <div className="we-cal-sub">Role: {isAdmin ? "Admin" : isSupervisor ? "Supervisor" : "Worker"} {canEditEntries ? "• Edit allowed" : "• Read only"}</div> : null}
         <div className="we-cal-scheduleGrid">
           {selectedEntries.length === 0 ? (
             <div className="we-clock-empty">No schedules for this day.</div>
@@ -553,7 +574,7 @@ export default function ScheduleCalendarTab({ user, onAuthError }) {
             <button type="submit" className="we-btn we-btn--save" disabled={saveBusy}>{saveBusy ? "Saving..." : "Save Schedule"}</button>
           </form>
         </Card>
-      ) : (
+      ) : embedded ? null : (
         <Card className="we-glass-card">
           <div className="we-cal-sub">Read-only mode. Only Admin and Supervisor can add/edit schedule entries.</div>
         </Card>

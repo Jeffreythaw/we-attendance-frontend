@@ -4,6 +4,7 @@ import { attendanceApi } from "../api/attendance";
 import { fmtDateTime, parseApiDate } from "../utils/datetime";
 import { asMinutes, formatDurationMinutes, pickReportOtMinutes, pickReportWorkedMinutes } from "../utils/attendanceFormat";
 import "./HistoryScreen.css";
+import { Icon } from "../components/Icon";
 
 /** Business rules (Singapore) */
 const ON_TIME_HOUR = 8;
@@ -213,7 +214,7 @@ function formatHShort(mins) {
   return `${h}.${Math.round((mm / 60) * 10)}h`;
 }
 
-export function HistoryScreen({ onAuthError }) {
+export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -592,18 +593,30 @@ export function HistoryScreen({ onAuthError }) {
     setToIso(r.toIso);
   }, []);
 
+  useEffect(() => {
+    if (!onSummary) return;
+    onSummary([
+      { label: "Worked days", value: String(stats.workingDays) },
+      { label: "On-time", value: `${overviewDonuts.onTimePct}%` },
+      { label: "Total OT", value: formatHm(stats.overtimeMinutes) },
+    ]);
+  }, [onSummary, stats.workingDays, stats.overtimeMinutes, overviewDonuts.onTimePct]);
+
   return (
-    <div className="we-h-root">
+    <div className={`we-h-root ${embedded ? "is-embedded" : ""}`}>
       {/* background */}
+      {!embedded ? (
       <div className="we-h-bg" aria-hidden="true">
         <div className="we-h-blob we-h-blob-1" />
         <div className="we-h-blob we-h-blob-2" />
         <div className="we-h-blob we-h-blob-3" />
         <div className="we-h-noise" />
       </div>
+      ) : null}
 
       <div className="we-h-wrap">
         {/* Header */}
+        {!embedded ? (
         <div className="we-h-head">
           <div>
             <div className="we-h-kicker">Your activity</div>
@@ -624,9 +637,11 @@ export function HistoryScreen({ onAuthError }) {
             )}
           </button>
         </div>
+        ) : null}
 
         {err ? <div className="we-h-error">{err}</div> : null}
 
+        {!embedded ? (
         <div className="we-h-quickStats">
           <div className="we-h-quickStat">
             <div className="we-h-quickLabel">Worked Days</div>
@@ -641,6 +656,7 @@ export function HistoryScreen({ onAuthError }) {
             <div className="we-h-quickValue">{formatHm(stats.overtimeMinutes)}</div>
           </div>
         </div>
+        ) : null}
 
         {/* Date Range */}
         <div className="we-h-glass">
@@ -649,7 +665,13 @@ export function HistoryScreen({ onAuthError }) {
               <div className="we-h-cardTitle">Date Range</div>
               <div className="we-h-cardHint">Default is this week. Select to review.</div>
             </div>
-            <div className="we-h-cardMeta">{rangeText}</div>
+            {embedded ? (
+              <button type="button" className="we-h-iconRefresh" onClick={refresh} disabled={busy} aria-label="Refresh logs">
+                {busy ? <span className="we-h-spinner" /> : <Icon name="refresh" size={18} />}
+              </button>
+            ) : (
+              <div className="we-h-cardMeta">{rangeText}</div>
+            )}
           </div>
 
           <div className="we-h-rangeGrid">

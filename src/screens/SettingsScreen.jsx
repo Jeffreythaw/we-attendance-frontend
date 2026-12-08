@@ -12,6 +12,8 @@ export function SettingsScreen({
   initialTab,
   showAccountTab = true,
   showLeaveTab = true,
+  embedded = false,
+  onSummary,
 }) {
   const isAdmin = String(user?.role || "").toLowerCase() === "admin";
   const defaultTab =
@@ -235,8 +237,20 @@ export function SettingsScreen({
     }
   }
 
+  useEffect(() => {
+    if (!onSummary || isAdmin) return;
+    const count = (st) => myLeaves.filter((r) => String(r?.status || "Pending") === st).length;
+    onSummary([
+      { label: "Pending", value: String(count("Pending")) },
+      { label: "Approved", value: String(count("Approved")) },
+      { label: "Requests", value: String(myLeaves.length) },
+    ]);
+  }, [onSummary, isAdmin, myLeaves]);
+
   return (
-    <div className="we-s-root">
+    <div className={`we-s-root ${embedded ? "is-embedded" : ""}`}>
+      {!embedded ? (
+      <>
       <div className="we-s-head">
         <div>
           <div className="we-s-kicker">Preferences</div>
@@ -282,6 +296,8 @@ export function SettingsScreen({
           ) : null}
         </div>
       </div>
+      </>
+      ) : null}
 
       {settingsTab === "account" ? (
         <div className="we-glass-card">

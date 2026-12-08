@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { setToken } from "../api/client";
 import weLogo from "../assets/welogo.png";
+import { Icon } from "../components/Icon";
 
 export function Login({ onLogin }) {
   const [username, setUsername] = useState("");
@@ -8,6 +9,7 @@ export function Login({ onLogin }) {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   const canSubmit = useMemo(
     () => username.trim().length > 0 && password.length > 0 && !loading,
@@ -102,23 +104,28 @@ export function Login({ onLogin }) {
 
           <form onSubmit={submit} className="we-login-form">
             <div className="we-field">
-              <label className="we-login-label">Username</label>
+              <label className="we-login-label" htmlFor="we-login-username">Username</label>
               <div className="we-input we-login-input">
-                <span className="we-icon we-login-icon">ID</span>
+                <span className="we-icon we-login-icon" aria-hidden="true"><Icon name="user" size={18} /></span>
                 <input
+                  id="we-login-username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter your username"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                 />
               </div>
             </div>
 
             <div className="we-field">
-              <label className="we-login-label">Password</label>
+              <label className="we-login-label" htmlFor="we-login-password">Password</label>
               <div className="we-input we-login-input">
-                <span className="we-icon we-login-icon">PW</span>
+                <span className="we-icon we-login-icon" aria-hidden="true"><Icon name="lock" size={18} /></span>
                 <input
+                  id="we-login-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -141,13 +148,20 @@ export function Login({ onLogin }) {
               <button
                 type="button"
                 className="we-link"
-                onClick={() => alert("Please contact your administrator for a password reset.")}
+                onClick={() => setShowForgot((v) => !v)}
+                aria-expanded={showForgot}
               >
-                Forgot?
+                Forgot password?
               </button>
             </div>
 
-            {err && <div className="we-error">{err}</div>}
+            {showForgot ? (
+              <div className="we-login-help" role="status">
+                Please ask your administrator to reset your password.
+              </div>
+            ) : null}
+
+            {err && <div className="we-error" role="alert">{err}</div>}
 
             <button type="submit" className="we-btn we-login-btn" disabled={!canSubmit}>
               {loading ? (
@@ -1299,5 +1313,14 @@ html.theme-dark .we-login-root .we-login-btn:disabled {
     padding-left: 14px !important;
     padding-right: 14px !important;
   }
+}
+
+.we-login-help{
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(36, 102, 232, 0.1);
+  color: inherit;
 }
 `;

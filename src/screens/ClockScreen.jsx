@@ -6,6 +6,7 @@ import { schedulesApi } from "../api/schedules";
 import { getCurrentLocationDetails } from "../utils/location";
 import { fmtDateTime, parseApiDate } from "../utils/datetime";
 import WELogo from "../assets/welogo.png";
+import { Icon } from "../components/Icon";
 import ScheduleCalendarTab from "./ScheduleCalendarTab";
 import "./ClockScreen.css";
 
@@ -48,21 +49,40 @@ function sgDateTimeInput(value) {
   return `${localIsoDate(d)}T${hour}:${minute}`;
 }
 
-function formatFullDateDots(d = new Date()) {
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
-    d
-  );
-  const month = new Intl.DateTimeFormat(undefined, { month: "short" }).format(d);
-  const day = new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(d);
-  const year = new Intl.DateTimeFormat(undefined, { year: "numeric" }).format(d);
-  return `${weekday} . ${month} . ${day} . ${year}`;
-}
-
 function formatLiveTime(d = new Date()) {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-SG", {
+    timeZone: SG_TZ,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+function fmtClockTime(d) {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-SG", {
+    timeZone: SG_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+function fmtDuration(mins) {
+  const m = Math.max(0, Math.round(mins || 0));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h <= 0) return `${r}m`;
+  return `${h}h ${String(r).padStart(2, "0")}m`;
+}
+
+function formatShortDate(d = new Date()) {
+  return new Intl.DateTimeFormat("en-SG", {
+    timeZone: SG_TZ,
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
   }).format(d);
 }
 
@@ -74,13 +94,7 @@ function mapUrl(lat, lng) {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
-function fmtLocation(lat, lng, acc) {
-  if (!hasLatLng(lat, lng)) return "—";
-  const accTxt = typeof acc === "number" ? ` (±${Math.round(acc)}m)` : "";
-  return `${lat.toFixed(6)}, ${lng.toFixed(6)}${accTxt}`;
-}
-
-export function ClockScreen({ onAuthError, user }) {
+export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) {
   const [open, setOpen] = useState(null);
   const [openLoaded, setOpenLoaded] = useState(false);
   const [recent, setRecent] = useState([]);
@@ -473,31 +487,10 @@ export function ClockScreen({ onAuthError, user }) {
     [open]
   );
 
-  const openLocText = useMemo(() => {
-    if (!open) return null;
-    const t = fmtLocation(
-      open.checkInLat,
-      open.checkInLng,
-      open.checkInAccuracyMeters
-    );
-    return t === "—" ? null : t;
-  }, [open]);
-
   const schedulePreview = useMemo(() => todaySchedules.slice(0, 3), [todaySchedules]);
   const scheduleMoreCount = Math.max(todaySchedules.length - schedulePreview.length, 0);
 
   const showOtField = Boolean(open) && (otLikely || showOtManual);
-  const currentGpsText = useMemo(
-    () =>
-      currentGps
-        ? fmtLocation(
-            currentGps.latitude,
-            currentGps.longitude,
-            currentGps.accuracyMeters
-          )
-        : "Waiting for GPS",
-    [currentGps]
-  );
   const hasCurrentGps = hasLatLng(currentGps?.latitude, currentGps?.longitude);
   const nextSchedule = schedulePreview[0] || null;
   const scheduleHeadline = nextSchedule
@@ -507,464 +500,344 @@ export function ClockScreen({ onAuthError, user }) {
     ? `${nextSchedule.workTitle || "Work"} @ ${nextSchedule.workLocation || "-"}`
     : "No assigned work items for today";
 
+  const sessionMinutes = (r) => {
+    const a = parseApiDate(r?.checkInAt);
+    if (!a) return 0;
+    const b = r?.checkOutAt ? parseApiDate(r.checkOutAt) : null;
+    const end = b || (open && (r?.id ?? r?.Id) === (open?.id ?? open?.Id) ? now : null);
+    if (!end) return 0;
+    return Math.max(0, Math.round((end.getTime() - a.getTime()) / 60000));
+  };
+  const nowMinuteKey = Math.floor(now.getTime() / 60000);
+  const workedTodayMinutes = useMemo(() => {
+    let total = recent.reduce((sum, r) => sum + sessionMinutes(r), 0);
+    const openId = open?.id ?? open?.Id;
+    if (open && !recent.some((r) => (r?.id ?? r?.Id) === openId)) total += sessionMinutes(open);
+    return total;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recent, open, nowMinuteKey]);
+  const openElapsedMinutes = useMemo(
+    () => (open ? sessionMinutes(open) : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, nowMinuteKey]
+  );
+  const firstInToday = useMemo(() => {
+    const times = recent
+      .map((r) => parseApiDate(r?.checkInAt))
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    return times[0] ? fmtClockTime(times[0]) : open ? fmtClockTime(parseApiDate(open.checkInAt)) : "—";
+  }, [recent, open]);
+
+  useEffect(() => {
+    if (!onSummary) return;
+    onSummary([
+      { label: "First in", value: firstInToday },
+      { label: "Worked", value: workedTodayMinutes > 0 ? fmtDuration(workedTodayMinutes) : "—" },
+      { label: "Jobs today", value: String(todaySchedules.length) },
+    ]);
+  }, [onSummary, firstInToday, workedTodayMinutes, todaySchedules.length]);
+
+  const gpsLabel = hasCurrentGps
+    ? `GPS ready${typeof currentGps?.accuracyMeters === "number" ? ` · ±${Math.round(currentGps.accuracyMeters)}m` : ""}`
+    : geoPerm === "denied"
+      ? "Location blocked"
+      : "Finding your location…";
+
+  const clockPanel = (
+    <>
+      {showLocationWarning ? (
+        <div className="we-clock-warn" role="alert">
+          <div className="ic"><Icon name="alert" size={18} /></div>
+          <div className="txt">
+            <div>Location access needs attention.</div>
+            <div className="hint">
+              {geoPerm === "denied"
+                ? "Permission denied — turn on location in browser settings."
+                : geoWarn || "Enable location for accurate clock in/out and map links."}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ===== Primary: status + one big action ===== */}
+      <Card className={`we-glass-card we-clock-main ${open ? "is-open" : "is-closed"}`}>
+        <div className="we-clock-mainTop">
+          <span className={`we-clock-status ${open ? "is-in" : ""}`}>
+            <span className="dot" aria-hidden="true" />
+            {!openLoaded ? "Loading status…" : statusText}
+          </span>
+          <span className="we-clock-date">{formatShortDate(now)}</span>
+        </div>
+
+        <div className="we-clock-time" aria-live="off">{formatLiveTime(now)}</div>
+        <div className="we-clock-mainSub">
+          {open
+            ? `In since ${fmtClockTime(parseApiDate(open.checkInAt))} · ${fmtDuration(openElapsedMinutes)} so far`
+            : nextSchedule
+              ? `Next: ${scheduleHeadline} · ${scheduleDetail}`
+              : "Tap check in when you start work."}
+        </div>
+
+        {!open ? (
+          <div className="we-clock-actions">
+            <label className="we-clock-field">
+              <span className="we-clock-fieldLabel">Note (optional)</span>
+              <span className="we-input">
+                <span className="we-icon"><Icon name="note" size={18} /></span>
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Site visit"
+                  disabled={busy}
+                />
+              </span>
+            </label>
+
+            <button className="we-btn we-clock-cta" onClick={checkIn} disabled={busy || !openLoaded}>
+              {busy ? (
+                <span className="we-btn-spin"><span className="spinner" />Checking in…</span>
+              ) : !openLoaded ? (
+                "Loading status…"
+              ) : (
+                <><Icon name="login" size={20} /> Check in now</>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="we-clock-actions">
+            {showOtField ? (
+              <label className="we-clock-field">
+                <span className="we-clock-fieldLabel">
+                  OT project {otRequired ? <b className="we-clock-req">Required</b> : "(optional)"}
+                </span>
+                <span className={`we-input ${!otProjectOk ? "invalid" : ""}`}>
+                  <span className="we-icon"><Icon name="briefcase" size={18} /></span>
+                  <input
+                    value={otProjectName}
+                    onChange={(e) => setOtProjectName(e.target.value)}
+                    placeholder="e.g. ARTC L5 FCU install"
+                    disabled={busy || overnightPending || overnightApproved}
+                  />
+                </span>
+                <span className={`we-fieldHint ${!otProjectOk ? "warn" : ""}`}>
+                  {otRequired
+                    ? otProjectOk
+                      ? "Overtime detected. Project name will be saved with checkout."
+                      : "Overtime detected — enter the project name before checkout."
+                    : "Fill only if you are doing OT."}
+                </span>
+              </label>
+            ) : null}
+
+            <button className="we-btn danger we-clock-cta" onClick={() => checkOut()} disabled={busy}>
+              {busy ? (
+                <span className="we-btn-spin"><span className="spinner" />Checking out…</span>
+              ) : (
+                <><Icon name="logout" size={20} /> Check out now</>
+              )}
+            </button>
+
+            {canNoOtCheckout ? (
+              <button type="button" className="we-btn-soft" onClick={() => checkOut(true)} disabled={busy}>
+                Check out without OT
+              </button>
+            ) : null}
+
+            <div className="we-clock-secondary">
+              {!showOtField && !overnightPending && !overnightApproved ? (
+                <button type="button" className="we-clock-linkBtn" onClick={() => setShowOtManual(true)} disabled={busy}>
+                  <Icon name="briefcase" size={16} /> Add OT project
+                </button>
+              ) : null}
+              {!overnightPending && !overnightApproved && !showOvernightRequest ? (
+                <button type="button" className="we-clock-linkBtn" onClick={openOvernightRequest} disabled={busy}>
+                  <Icon name="moonClock" size={16} /> Request overnight OT
+                </button>
+              ) : null}
+            </div>
+
+            {overnightPending ? (
+              <div className="we-clock-notice">
+                Overnight OT request pending. Expected checkout: {fmtDateTime(open.requestedCheckOutAt)}
+              </div>
+            ) : overnightApproved ? (
+              <div className="we-clock-notice good">
+                Overnight OT approved. Expected checkout: {fmtDateTime(open.requestedCheckOutAt)}
+              </div>
+            ) : showOvernightRequest ? (
+              <div className="we-clock-subPanel">
+                <label className="we-clock-field">
+                  <span className="we-clock-fieldLabel">Expected checkout (next day)</span>
+                  <span className="we-input">
+                    <span className="we-icon"><Icon name="moonClock" size={18} /></span>
+                    <input
+                      type="datetime-local"
+                      value={expectedCheckOutAt}
+                      min={`${overnightDateKey}T00:00`}
+                      max={`${overnightDateKey}T23:59`}
+                      onChange={(e) => setExpectedCheckOutAt(e.target.value)}
+                      disabled={busy}
+                    />
+                  </span>
+                </label>
+                <div className="we-clock-row2">
+                  <button type="button" className="we-btn-soft" onClick={() => setShowOvernightRequest(false)} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button type="button" className="we-btn" onClick={requestOvernight} disabled={busy}>
+                    {busy ? "Sending…" : "Send request"}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {success ? <div className="we-success" role="status">{success}</div> : null}
+        {err ? <div className="we-error" role="alert">{err}</div> : null}
+
+        <div className="we-clock-gps">
+          <span className={`we-clock-gpsIcon ${hasCurrentGps ? "ok" : ""}`}><Icon name="pin" size={16} /></span>
+          <span className="we-clock-gpsText">{gpsLabel}</span>
+          {hasCurrentGps ? (
+            <a className="we-clock-mapLink" href={mapUrl(currentGps.latitude, currentGps.longitude)} target="_blank" rel="noreferrer">
+              View map
+            </a>
+          ) : null}
+          <button type="button" className="we-clock-refresh" onClick={refresh} disabled={busy} aria-label="Refresh status">
+            <Icon name="refresh" size={16} />
+          </button>
+        </div>
+
+        <details className="we-clock-rules">
+          <summary><Icon name="info" size={16} /> Clock-out rules</summary>
+          <ul>
+            <li>Checkout between 17:00–17:29 is recorded as 17:00.</li>
+            <li>17:30 and later counts as overtime (enter the OT project).</li>
+            <li>If still open the next day without overnight approval, the system closes it at 17:00.</li>
+          </ul>
+        </details>
+      </Card>
+
+      {/* ===== Today plan ===== */}
+      <Card className="we-glass-card we-clock-section">
+        <div className="we-clock-sectionHead">
+          <div className="we-clock-sectionTitle">Today&apos;s plan</div>
+          <div className="we-clock-sectionMeta">{todaySchedules.length} {todaySchedules.length === 1 ? "job" : "jobs"}</div>
+        </div>
+        {todaySchedules.length === 0 ? (
+          <div className="we-clock-empty">No work assigned for today.</div>
+        ) : (
+          <>
+            <ul className="we-clock-scheduleList">
+              {schedulePreview.map((s) => (
+                <li key={s.id}>
+                  <span className="time">{s.startTime}–{s.endTime}</span>
+                  <span className="task">{s.workTitle || "Work"}</span>
+                  <span className="place"><Icon name="pin" size={14} /> {s.workLocation || "-"}</span>
+                </li>
+              ))}
+            </ul>
+            {scheduleMoreCount > 0 ? <div className="we-clock-more">+{scheduleMoreCount} more today — see Plan</div> : null}
+          </>
+        )}
+      </Card>
+
+      {/* ===== Today activity ===== */}
+      <Card className="we-glass-card we-clock-section">
+        <div className="we-clock-sectionHead">
+          <div className="we-clock-sectionTitle">Today&apos;s activity</div>
+          <div className="we-clock-sectionMeta">{recent.length} {recent.length === 1 ? "record" : "records"}</div>
+        </div>
+
+        {recent.length === 0 ? (
+          <div className="we-clock-empty">No check-ins yet today.</div>
+        ) : (
+          <ul className="we-clock-timeline">
+            {recent.map((r) => {
+              const inAt = parseApiDate(r.checkInAt);
+              const outAt = r.checkOutAt ? parseApiDate(r.checkOutAt) : null;
+              const mins = sessionMinutes(r);
+              return (
+                <li key={r.id} className={`we-clock-tl ${outAt ? "" : "is-open"}`}>
+                  <div className="we-clock-tlTimes">
+                    <span className="in">{inAt ? fmtClockTime(inAt) : "—"}</span>
+                    <span className="arrow" aria-hidden="true">→</span>
+                    <span className="out">{outAt ? fmtClockTime(outAt) : "Open"}</span>
+                    <span className="dur">{mins > 0 ? fmtDuration(mins) : ""}</span>
+                  </div>
+                  {r.note ? <div className="we-clock-tlNote">{r.note}</div> : null}
+                  <div className="we-clock-tlLinks">
+                    {hasLatLng(r.checkInLat, r.checkInLng) ? (
+                      <a className="we-clock-mapLink" href={mapUrl(r.checkInLat, r.checkInLng)} target="_blank" rel="noreferrer">
+                        In location
+                      </a>
+                    ) : null}
+                    {hasLatLng(r.checkOutLat, r.checkOutLng) ? (
+                      <a className="we-clock-mapLink" href={mapUrl(r.checkOutLat, r.checkOutLng)} target="_blank" rel="noreferrer">
+                        Out location
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+
   return (
-    <div className={`we-clock-root ${themeClass}`}>
-      {/* background */}
-      <div className="we-clock-bg" aria-hidden="true">
-        <div className="we-clock-blob we-clock-blob-1" />
-        <div className="we-clock-blob we-clock-blob-2" />
-        <div className="we-clock-blob we-clock-blob-3" />
-        <div className="we-clock-noise" />
-      </div>
+    <div className={`we-clock-root ${themeClass} ${embedded ? "is-embedded" : ""}`}>
+      {!embedded ? (
+        <div className="we-clock-bg" aria-hidden="true">
+          <div className="we-clock-blob we-clock-blob-1" />
+          <div className="we-clock-blob we-clock-blob-2" />
+          <div className="we-clock-blob we-clock-blob-3" />
+          <div className="we-clock-noise" />
+        </div>
+      ) : null}
 
       <div className="we-clock-wrap">
-        {/* header */}
-        <div className="we-clock-top">
-          <div>
-            <div className="we-clock-logoRow">
-              <img className="we-clock-logo" src={WELogo} alt="WE" />
-              <div className="we-clock-kicker">Attendance command center</div>
-            </div>
-
-            <div className="we-clock-title">Shift command center</div>
-            <div className="we-clock-sub">{statusSub}</div>
-
-            <div className="we-clock-nowRow">
-              <span className="we-clock-chip live">
-                <span className="ic">L</span> {formatLiveTime(now)}
-              </span>
-              <span className="we-clock-chip">
-                <span className="ic">D</span> {formatFullDateDots(now)}
-              </span>
-            </div>
-          </div>
-
-          <span className={`we-clock-pill ${open ? "open" : "off"}`}>
-            {open ? "OPEN" : "OFF"}
-          </span>
-        </div>
-
-        <div className="we-clock-summaryGrid">
-          <div className="we-clock-summaryCard">
-            <div className="we-clock-summaryLabel">Session</div>
-            <div className="we-clock-summaryValue">{open ? "Live" : "Ready"}</div>
-            <div className="we-clock-summaryMeta">
-              {open ? "Checked in and active now" : "Ready for first tap"}
-            </div>
-          </div>
-          <div className="we-clock-summaryCard">
-            <div className="we-clock-summaryLabel">Next block</div>
-            <div className="we-clock-summaryValue">{scheduleHeadline}</div>
-            <div className="we-clock-summaryMeta">{scheduleDetail}</div>
-          </div>
-          <div className="we-clock-summaryCard">
-            <div className="we-clock-summaryLabel">GPS state</div>
-            <div className="we-clock-summaryValue">{hasCurrentGps ? "Ready" : "Pending"}</div>
-            <div className="we-clock-summaryMeta">
-              {hasCurrentGps ? "Live location captured" : "Waiting for permission or fix"}
-            </div>
-          </div>
-        </div>
-
-        <div className="we-clock-segment">
-          <button
-            type="button"
-            className={`we-clock-segBtn ${viewTab === "clock" ? "is-active" : ""}`}
-            onClick={() => setViewTab("clock")}
-          >
-            Clock
-          </button>
-          <button
-            type="button"
-            className={`we-clock-segBtn ${viewTab === "calendar" ? "is-active" : ""}`}
-            onClick={() => setViewTab("calendar")}
-          >
-            Calendar
-          </button>
-        </div>
-
-        {viewTab === "clock" ? (
-        <>
-        {/* location warning */}
-        {showLocationWarning ? (
-          <div className="we-clock-warn">
-            <div className="ic">!</div>
-            <div className="txt">
-              <div>Location access needs attention.</div>
-              <div className="hint">
-                {geoPerm === "denied"
-                  ? "Permission denied — turn on location in browser settings."
-                  : geoWarn ||
-                    "Enable location for accurate clock in/out and map links."}
+        {!embedded ? (
+          <>
+            <div className="we-clock-top">
+              <div>
+                <div className="we-clock-logoRow">
+                  <img className="we-clock-logo" src={WELogo} alt="" />
+                  <div className="we-clock-kicker">WE Attendance</div>
+                </div>
+                <div className="we-clock-title">Clock in / out</div>
+                <div className="we-clock-sub">{statusSub}</div>
               </div>
             </div>
-          </div>
+
+            <div className="we-clock-segment" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewTab === "clock"}
+                className={`we-clock-segBtn ${viewTab === "clock" ? "is-active" : ""}`}
+                onClick={() => setViewTab("clock")}
+              >
+                Clock
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewTab === "calendar"}
+                className={`we-clock-segBtn ${viewTab === "calendar" ? "is-active" : ""}`}
+                onClick={() => setViewTab("calendar")}
+              >
+                Calendar
+              </button>
+            </div>
+          </>
         ) : null}
 
-        {/* status card */}
-        <Card className="we-glass-card">
-          <div className="we-clock-heroCard">
-            <div className="we-clock-statusTop">
-              <div>
-                <div className="we-clock-statusLabel">Live status</div>
-                <div className="we-clock-statusValue">{statusText}</div>
-                <div className="we-clock-statusMeta">
-                  {open
-                    ? "End your current session with live GPS capture."
-                    : "Start your shift with one tap and live location."}
-                </div>
-              </div>
-
-              <div className="we-clock-mini compact">
-                <div className="we-clock-miniDot" aria-hidden="true">
-                  {open ? "IN" : "ID"}
-                </div>
-                <div className="we-clock-miniText">
-                  <div className="we-clock-miniTop">{open ? "Session active" : "Waiting"}</div>
-                  <div className="we-clock-miniBot">
-                    {open ? "Remember to close before leaving" : "Clock in when you start"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="we-clock-heroStats">
-              <div className="we-clock-panel">
-                <div className="we-clock-panelLabel">Current GPS</div>
-                <div className="we-clock-panelValue">{hasCurrentGps ? "Live" : "Pending"}</div>
-                <div className="we-clock-panelMeta">{currentGpsText}</div>
-                {hasCurrentGps ? (
-                  <a
-                    className="we-clock-mapLink"
-                    href={mapUrl(currentGps.latitude, currentGps.longitude)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open map
-                  </a>
-                ) : null}
-              </div>
-              <div className="we-clock-panel">
-                <div className="we-clock-panelLabel">Today schedule</div>
-                <div className="we-clock-panelValue">{todaySchedules.length}</div>
-                <div className="we-clock-panelMeta">{scheduleDetail}</div>
-              </div>
-              <div className="we-clock-panel">
-                <div className="we-clock-panelLabel">Overtime state</div>
-                <div className="we-clock-panelValue">{otLikely ? "Watch" : "Normal"}</div>
-                <div className="we-clock-panelMeta">
-                  {otLikely ? "Project name may be required on checkout." : "Standard workday policy active."}
-                </div>
-              </div>
-            </div>
-
-            <div className="we-clock-actionBlock">
-              <div className="we-clock-actionHead">
-                <div>
-                  <div className="we-clock-panelLabel">Primary action</div>
-                  <div className="we-clock-actionTitle">{open ? "Check out" : "Check in"}</div>
-                  <div className="we-clock-panelMeta">{statusSub}</div>
-                </div>
-                {showOtField ? (
-                  <span className="we-clock-otBadge">OT {otRequired ? "Required" : "Optional"}</span>
-                ) : null}
-              </div>
-
-              {!open ? (
-                <div className="we-clock-actions">
-                  <label className="we-clock-label">
-                    Note (optional)
-                    <div className="we-input">
-                      <span className="we-icon" aria-hidden="true">
-                        N
-                      </span>
-                      <input
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        placeholder="e.g. Site visit"
-                        disabled={busy}
-                      />
-                    </div>
-                  </label>
-
-                  <div className="we-clock-btnRow">
-                    <button className="we-btn" onClick={checkIn} disabled={busy || !openLoaded}>
-                      {busy ? (
-                        <span className="we-btn-spin">
-                          <span className="spinner" />
-                          Checking in…
-                        </span>
-                      ) : !openLoaded ? (
-                        <>Loading status…</>
-                      ) : (
-                        <>Check in now</>
-                      )}
-                    </button>
-
-                    <button className="we-btn-soft" onClick={refresh} disabled={busy}>
-                      Refresh
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="we-clock-btnRow">
-                    <button
-                      className="we-btn danger"
-                      onClick={checkOut}
-                      disabled={busy}
-                    >
-                      {busy ? (
-                        <span className="we-btn-spin">
-                          <span className="spinner" />
-                          Checking out…
-                        </span>
-                      ) : (
-                        <>Check out now</>
-                      )}
-                    </button>
-
-                    <button className="we-btn-soft" onClick={refresh} disabled={busy}>
-                      Refresh
-                    </button>
-                  </div>
-
-                  {showOtField ? (
-                    <label className="we-clock-label">
-                      OT Project {otRequired ? "(required)" : "(optional)"}
-                      <div className={`we-input ${!otProjectOk ? "invalid" : ""}`}>
-                        <span className="we-icon" aria-hidden="true">
-                          OT
-                        </span>
-                        <input
-                          value={otProjectName}
-                          onChange={(e) => setOtProjectName(e.target.value)}
-                          placeholder="e.g. ARTC L5 FCU install"
-                          disabled={busy || overnightPending || overnightApproved}
-                        />
-                      </div>
-
-                      {otRequired ? (
-                        <div className={`we-fieldHint ${!otProjectOk ? "warn" : ""}`}>
-                          {otProjectOk
-                            ? "OT likely detected. Fill this before checkout."
-                            : "Required: enter OT Project name."}
-                        </div>
-                      ) : (
-                        <div className="we-fieldHint">Optional. Fill only if you are doing OT.</div>
-                      )}
-                    </label>
-                  ) : !overnightPending && !overnightApproved ? (
-                    <div style={{ marginBottom: 10 }}>
-                      <button
-                        type="button"
-                        className="we-btn-soft"
-                        onClick={() => setShowOtManual(true)}
-                        disabled={busy}
-                      >
-                        Add OT project
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {overnightPending ? (
-                    <div className="we-clock-noOt">
-                      <div className="we-fieldHint">
-                        Overnight OT request pending. Expected checkout: {fmtDateTime(open.requestedCheckOutAt)}
-                      </div>
-                    </div>
-                  ) : overnightApproved ? (
-                    <div className="we-clock-noOt">
-                      <div className="we-fieldHint">
-                        Overnight OT approved. Expected checkout: {fmtDateTime(open.requestedCheckOutAt)}
-                      </div>
-                    </div>
-                  ) : showOvernightRequest ? (
-                    <div className="we-clock-noOt">
-                      <label className="we-clock-label">
-                        Expected checkout (next day)
-                        <div className="we-input">
-                          <span className="we-icon" aria-hidden="true">OUT</span>
-                          <input
-                            type="datetime-local"
-                            value={expectedCheckOutAt}
-                            min={`${overnightDateKey}T00:00`}
-                            max={`${overnightDateKey}T23:59`}
-                            onChange={(e) => setExpectedCheckOutAt(e.target.value)}
-                            disabled={busy}
-                          />
-                        </div>
-                      </label>
-                      <div className="we-clock-actions">
-                        <button type="button" className="we-btn" onClick={requestOvernight} disabled={busy}>
-                          {busy ? "Sending request…" : "Send Overnight OT Request"}
-                        </button>
-                        <button
-                          type="button"
-                          className="we-btn-soft"
-                          onClick={() => setShowOvernightRequest(false)}
-                          disabled={busy}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="we-clock-noOt">
-                      <button type="button" className="we-btn-soft" onClick={openOvernightRequest} disabled={busy}>
-                        Request Overnight OT
-                      </button>
-                    </div>
-                  )}
-
-                  {canNoOtCheckout ? (
-                    <div className="we-clock-noOt">
-                      <button
-                        type="button"
-                        className="we-btn-soft"
-                        onClick={() => checkOut(true)}
-                        disabled={busy}
-                      >
-                        No OT checkout
-                      </button>
-                      <div className="we-clock-noOtHint">
-                        Use this if you are not claiming OT. Checkout between 17:00-17:29 is stored as 17:00.
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="we-fieldHint" style={{ marginTop: 10 }}>
-                    Clock-out policy: 17:00-17:29 records as 17:00, 17:30 and later counts as OT. If still open next day without overnight approval, system auto-closes at 17:00.
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="we-clock-detailGrid">
-              <div className="we-clock-panel we-clock-panelWide">
-                <div className="we-clock-panelLabel">Today plan</div>
-                {todaySchedules.length === 0 ? (
-                  <div className="we-clock-locSub">No schedule today</div>
-                ) : (
-                  <>
-                    <ul className="we-clock-scheduleList">
-                      {schedulePreview.map((s) => (
-                        <li key={s.id}>
-                          <span className="time">{s.startTime}-{s.endTime}</span>
-                          <span className="task">{s.workTitle || "Work"}</span>
-                          <span className="place">@ {s.workLocation || "-"}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {scheduleMoreCount > 0 ? (
-                      <div className="we-clock-locSub">+{scheduleMoreCount} more items today</div>
-                    ) : null}
-                  </>
-                )}
-              </div>
-
-              <div className="we-clock-panel">
-                <div className="we-clock-panelLabel">Check-in source</div>
-                <div className="we-clock-panelMeta">
-                  {openLocText || "A saved check-in location will appear here after you clock in."}
-                </div>
-                {open && hasLatLng(open.checkInLat, open.checkInLng) ? (
-                  <a
-                    className="we-clock-mapLink"
-                    href={mapUrl(open.checkInLat, open.checkInLng)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open check-in map
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          {success ? <div className="we-success">{success}</div> : null}
-          {err ? <div className="we-error">{err}</div> : null}
-        </Card>
-
-        {/* recent activity (today only) */}
-        <Card className="we-glass-card">
-          <div className="we-clock-recentHead">
-            <div className="we-clock-recentTitle">Recent activity</div>
-            <div className="we-clock-recentMeta">
-              Today only / {formatFullDateDots(now)} /{" "}
-              {Math.min(8, recent.length)} records
-            </div>
-          </div>
-
-          {recent.length === 0 ? (
-            <div className="we-clock-empty">No records for today.</div>
-          ) : (
-            <div className="we-clock-list">
-              {recent.map((r) => (
-                <div key={r.id} className="we-clock-item">
-                  <div className="we-clock-itemTop">
-                    <div className="we-clock-itemId">Record #{r.id}</div>
-                    <div className="we-clock-itemNote">
-                      {r.note ? r.note : ""}
-                    </div>
-                  </div>
-
-                  <div className="we-clock-itemGrid">
-                    <div>
-                      <span className="we-clock-strong">In:</span>{" "}
-                      {fmtDateTime(r.checkInAt)}
-                    </div>
-                    <div>
-                      <span className="we-clock-strong">Out:</span>{" "}
-                      {fmtDateTime(r.checkOutAt)}
-                    </div>
-
-                    <div className="we-clock-locRow">
-                      <span className="we-clock-strong">In loc:</span>{" "}
-                      {fmtLocation(
-                        r.checkInLat,
-                        r.checkInLng,
-                        r.checkInAccuracyMeters
-                      )}{" "}
-                      {hasLatLng(r.checkInLat, r.checkInLng) ? (
-                        <a
-                          className="we-clock-mapLink"
-                          href={mapUrl(r.checkInLat, r.checkInLng)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Map
-                        </a>
-                      ) : null}
-                    </div>
-                    <div className="we-clock-locRow">
-                      <span className="we-clock-strong">Out loc:</span>{" "}
-                      {fmtLocation(
-                        r.checkOutLat,
-                        r.checkOutLng,
-                        r.checkOutAccuracyMeters
-                      )}{" "}
-                      {hasLatLng(r.checkOutLat, r.checkOutLng) ? (
-                        <a
-                          className="we-clock-mapLink"
-                          href={mapUrl(r.checkOutLat, r.checkOutLng)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Map
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-        </>
-        ) : (
-          <ScheduleCalendarTab user={user} onAuthError={onAuthError} />
-        )}
+        {embedded || viewTab === "clock" ? clockPanel : <ScheduleCalendarTab user={user} onAuthError={onAuthError} />}
       </div>
     </div>
   );

@@ -1213,3 +1213,96 @@ html.theme-light .we-clock-featureChip .ic{
   font-size: 12px;
   opacity: 0.75;
 }
+
+/* ================================================================
+   v2 — focused clock card (status → time → one primary action)
+================================================================ */
+.we-clock-main{ display: grid; gap: 14px; }
+.we-clock-mainTop{ display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.we-clock-status{
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 800; letter-spacing: .01em;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.we-clock-status .dot{ width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.we-clock-status.is-in{ background: rgba(22,163,74,.14); color: #15803d; }
+.we-clock-status.is-in .dot{ background: #16a34a; box-shadow: 0 0 0 4px rgba(22,163,74,.18); animation: weClockPulse 1.8s ease-in-out infinite; }
+html.theme-dark .we-clock-status.is-in{ color: #4ade80; }
+@keyframes weClockPulse{ 50%{ box-shadow: 0 0 0 7px rgba(22,163,74,0); } }
+.we-clock-date{ font-size: 13px; font-weight: 700; color: var(--muted); }
+.we-clock-time{
+  font-size: clamp(40px, 12vw, 56px); line-height: 1; font-weight: 900;
+  letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.we-clock-mainSub{ font-size: 14px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+
+.we-clock-actions{ display: grid; gap: 10px; }
+.we-clock-field{ display: grid; gap: 6px; }
+.we-clock-fieldLabel{ font-size: 13px; font-weight: 800; color: var(--ink); }
+.we-clock-req{ margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: rgba(220,38,38,.12); color: #dc2626; }
+.we-clock-field .we-icon{ display: inline-flex; color: var(--muted); }
+.we-clock-cta{
+  min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 17px; border-radius: 16px;
+}
+.we-clock-secondary{ display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.we-clock-linkBtn{
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px;
+  border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 800; color: #2466e8;
+}
+html.theme-dark .we-clock-linkBtn{ color: #7cb0ff; }
+.we-clock-linkBtn:disabled{ opacity: .5; cursor: not-allowed; }
+.we-clock-notice{
+  padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700;
+  background: rgba(234,179,8,.14); color: var(--ink);
+}
+.we-clock-notice.good{ background: rgba(22,163,74,.14); }
+.we-clock-subPanel{ display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); }
+.we-clock-row2{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.we-clock-gps{
+  display: flex; align-items: center; gap: 8px;
+  padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 13px; font-weight: 700; color: var(--muted);
+}
+.we-clock-gpsIcon{ display: inline-flex; color: var(--muted); }
+.we-clock-gpsIcon.ok{ color: #16a34a; }
+.we-clock-gpsText{ flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.we-clock-refresh{
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+}
+.we-clock-refresh:disabled{ opacity: .5; }
+
+.we-clock-rules{ font-size: 13px; color: var(--muted); }
+.we-clock-rules summary{
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  font-weight: 800; color: var(--muted);
+}
+.we-clock-rules summary::-webkit-details-marker{ display: none; }
+.we-clock-rules ul{ margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.45; }
+
+.we-clock-section{ display: grid; gap: 10px; }
+.we-clock-sectionHead{ display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.we-clock-sectionTitle{ font-size: 16px; font-weight: 900; color: var(--ink); }
+.we-clock-sectionMeta{ font-size: 13px; font-weight: 700; color: var(--muted); }
+.we-clock-more{ font-size: 13px; font-weight: 700; color: var(--muted); }
+.we-clock-scheduleList .place{ display: inline-flex; align-items: center; gap: 4px; }
+
+.we-clock-timeline{ list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.we-clock-tl{
+  display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); border-left: 4px solid #94a3b8;
+}
+.we-clock-tl.is-open{ border-left-color: #16a34a; }
+.we-clock-tlTimes{ display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.we-clock-tlTimes .in, .we-clock-tlTimes .out{ font-size: 17px; font-weight: 900; color: var(--ink); }
+.we-clock-tl.is-open .out{ color: #16a34a; }
+.we-clock-tlTimes .arrow{ color: var(--muted); }
+.we-clock-tlTimes .dur{ margin-left: auto; font-size: 13px; font-weight: 800; color: var(--muted); }
+.we-clock-tlNote{ font-size: 13px; color: var(--muted); }
+.we-clock-tlLinks{ display: flex; gap: 14px; font-size: 13px; }

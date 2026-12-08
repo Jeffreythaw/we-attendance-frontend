@@ -1355,3 +1355,367 @@ html.theme-light .we-mobile-phone .we-tabs-shell.is-contained .we-tabs-inner {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
+
+/* Mobile viewport fit: keep the employee shell readable on narrow phones. */
+@media (max-width: 520px) {
+  .we-mobile-phone {
+    width: 100%;
+    min-height: 100dvh;
+  }
+
+  .we-mobile-shellMain {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .we-mobile-header {
+    padding: 10px 12px 12px !important;
+    border-radius: 0 0 22px 22px !important;
+  }
+
+  .we-mobile-headerRow,
+  .we-mobile-brand {
+    gap: 8px;
+  }
+
+  .we-mobile-brandMarkWrap {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .we-mobile-kicker {
+    font-size: 11px;
+  }
+
+  .we-mobile-user {
+    max-width: 42vw;
+    font-size: clamp(16px, 4.8vw, 19px);
+  }
+
+  .we-mobile-actions {
+    gap: 5px;
+  }
+
+  .we-mobile-themeSwitch,
+  .we-mobile-logout,
+  .we-mobile-avatar {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 11px;
+  }
+
+  .we-mobile-heroTitle {
+    font-size: clamp(20px, 6vw, 23px);
+    line-height: 1.12;
+  }
+
+  .we-mobile-heroSub {
+    max-width: 100%;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .we-mobile-content {
+    gap: 12px;
+    padding: 12px 12px 0;
+  }
+
+  .we-tabs-shell.is-contained {
+    margin: 0 10px calc(8px + max(env(safe-area-inset-bottom), 0px));
+  }
+
+  .we-tabs-shell.is-contained .we-tabs-inner {
+    padding: 6px;
+    border-radius: 20px;
+  }
+
+  .we-tabs-shell.is-contained .we-tab-btn {
+    min-height: 52px;
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .we-mobile-avatar {
+    display: none;
+  }
+
+  .we-mobile-user {
+    max-width: 48vw;
+  }
+
+  .we-tabs-shell.is-contained .we-tab-label {
+    font-size: 9px;
+  }
+}
+
+/* =====================================================================
+   v2 UPGRADE (2026-12) — one consistent look for Home / Plan / Leave /
+   Logs / Me. Same header, same hero, same 3 real-data cards, one accent.
+   Kept at the end so it wins over the older layers above.
+===================================================================== */
+.we-mobile-phone {
+  --mobile-accent: var(--app-blue);
+  --tab-accent: var(--app-blue);
+  --m-radius: 18px;
+}
+.we-mobile-phone .we-tab-btn { --tab-accent: var(--app-blue); }
+
+/* ---- Header ---- */
+.we-mobile-phone .we-mobile-header {
+  gap: 12px !important;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 16px !important;
+  border-radius: 0 0 26px 26px !important;
+}
+.we-mobile-phone .we-mobile-iconBtn,
+.we-mobile-phone .we-mobile-avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff !important;
+  cursor: pointer;
+  font: inherit;
+}
+.we-mobile-phone .we-mobile-avatar {
+  background: #ffffff;
+  color: var(--app-blue) !important;
+  font-size: 17px;
+  font-weight: 900;
+  border-color: transparent;
+}
+.we-mobile-phone .we-mobile-iconBtn:focus-visible,
+.we-mobile-phone .we-mobile-avatar:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.we-mobile-phone .we-mobile-actions { gap: 8px; }
+
+/* ---- Hero (same block on every tab) ---- */
+.we-mobile-phone .we-mobile-hero { display: grid; gap: 4px; color: #ffffff; }
+.we-mobile-phone .we-mobile-heroEyebrow {
+  display: block !important;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+.we-mobile-phone .we-mobile-heroTitle {
+  margin: 0;
+  font-size: 26px !important;
+  line-height: 1.15;
+  font-weight: 900;
+  color: #ffffff !important;
+  overflow-wrap: anywhere;
+}
+.we-mobile-phone .we-mobile-heroSub {
+  margin: 0;
+  font-size: 14px !important;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+
+/* ---- Highlight cards: real data, one accent, readable labels ---- */
+.we-mobile-phone .we-mobile-highlightGrid {
+  gap: 8px !important;
+  padding: 10px !important;
+  border-radius: var(--m-radius) !important;
+}
+.we-mobile-phone .we-mobile-highlightCard,
+.we-mobile-phone .we-mobile-highlightCard:nth-child(2),
+.we-mobile-phone .we-mobile-highlightCard:nth-child(3) {
+  min-height: 64px !important;
+  padding: 10px !important;
+  border-radius: 12px !important;
+  border: 0 !important;
+  border-top: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: start !important;
+  align-content: space-between !important;
+  gap: 6px !important;
+  background: color-mix(in srgb, var(--app-blue) 8%, var(--app-surface)) !important;
+}
+.we-mobile-phone .we-mobile-highlightLabel {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: var(--app-muted) !important;
+  white-space: nowrap;
+}
+.we-mobile-phone .we-mobile-highlightValue,
+.we-mobile-phone .we-mobile-highlightCard:nth-child(2) .we-mobile-highlightValue,
+.we-mobile-phone .we-mobile-highlightCard:nth-child(3) .we-mobile-highlightValue {
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  text-align: left !important;
+  color: var(--app-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+html.theme-dark .we-mobile-phone .we-mobile-highlightGrid { background: var(--app-surface) !important; }
+html.theme-dark .we-mobile-phone .we-mobile-highlightCard { background: var(--app-surface-soft) !important; }
+
+/* ---- Content rhythm ---- */
+.we-mobile-phone .we-mobile-content { gap: 14px !important; padding: 16px 14px 0 !important; }
+.we-mobile-phone .we-mobile-content :where(.we-clock-wrap) { display: grid; gap: 14px; }
+.we-mobile-phone .we-mobile-content :where(.we-clock-root, .we-h-root, .we-s-root, .we-cal-root) { padding-bottom: 8px !important; }
+.we-mobile-phone .we-mobile-content :where(.we-glass-card, .we-card, .we-h-glass) { padding: 16px !important; }
+
+/* Embedded screens never repeat the page title or the 3 summary cards */
+.we-mobile-phone .we-mobile-content :where(
+  .we-clock-summaryGrid, .we-clock-segment, .we-clock-top,
+  .we-h-head, .we-h-quickStats,
+  .we-s-head, .we-s-overview, .we-s-tabs,
+  .we-cal-head, .we-cal-mobileStats
+) { display: none !important; }
+.we-mobile-phone .we-mobile-content .we-s-root.is-embedded > .we-glass-card:has(> .we-s-tabs) { display: none !important; }
+
+/* ---- Minimum readable sizes inside the worker app ---- */
+.we-mobile-phone .we-mobile-content :where(
+  .we-fieldHint, .we-h-cardHint, .we-h-cardMeta, .we-s-cardSub, .we-s-hint,
+  .we-s-leaveMeta, .we-s-leaveReason, .we-cal-sub, .we-cal-more, .we-cal-entrySub,
+  .we-h-kpiSub, .we-h-kpiLabel, .we-h-donutSub, .we-s-pill, .we-cal-weekhead
+) { font-size: 12px !important; }
+.we-mobile-phone .we-mobile-content :where(.we-s-label, .we-h-rangeField label) { font-size: 13px !important; }
+.we-mobile-phone .we-mobile-content :where(.we-s-cardTitle, .we-h-cardTitle, .we-cal-title) { font-size: 16px !important; }
+.we-mobile-phone .we-mobile-content :where(input, select, textarea) { font-size: 16px !important; } /* stops iOS zoom-on-focus */
+
+/* ---- New clock card: restore its own colours over the blanket rules ---- */
+html body .we-mobile-phone .we-mobile-content .we-clock-root :where(
+  .we-clock-date, .we-clock-mainSub, .we-clock-sectionMeta, .we-clock-more,
+  .we-clock-gps, .we-clock-gpsText, .we-clock-gpsIcon, .we-clock-rules, .we-clock-rules *,
+  .we-clock-tlNote, .we-clock-tlTimes .arrow, .we-clock-tlTimes .dur, .we-clock-empty
+) { color: var(--app-muted) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-status { background: color-mix(in srgb, var(--app-muted) 14%, transparent) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-status .dot { background: var(--app-muted) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-status.is-in { background: color-mix(in srgb, var(--app-green) 14%, transparent) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-status.is-in,
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-gpsIcon.ok,
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-tl.is-open .out { color: var(--app-green) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-status.is-in .dot { background: var(--app-green) !important; }
+html.theme-dark body .we-mobile-phone .we-mobile-content .we-clock-root :where(.we-clock-status.is-in, .we-clock-gpsIcon.ok, .we-clock-tl.is-open .out) { color: #4ade80 !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root :where(.we-clock-linkBtn, .we-clock-linkBtn *, .we-clock-mapLink) { color: var(--app-blue) !important; }
+html.theme-dark body .we-mobile-phone .we-mobile-content .we-clock-root :where(.we-clock-linkBtn, .we-clock-linkBtn *, .we-clock-mapLink) { color: #7cb0ff !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-req { color: var(--app-red) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-time { color: var(--app-text) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-tl { border-color: var(--app-line); border-left-color: #94a3b8; background: var(--app-surface-soft); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-tl.is-open { border-left-color: var(--app-green); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-gps { border-top-color: var(--app-line); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-refresh { border-color: var(--app-line); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-cta { min-height: 58px !important; font-size: 17px !important; border-radius: 16px !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-btn.danger { background: linear-gradient(135deg, var(--app-red), #b91912) !important; }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-notice { background: color-mix(in srgb, var(--app-yellow) 16%, transparent); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-notice.good { background: color-mix(in srgb, var(--app-green) 14%, transparent); }
+html body .we-mobile-phone .we-mobile-content .we-clock-root .we-clock-warn { display: flex; gap: 10px; align-items: flex-start; }
+
+/* Logs + Plan: small inline refresh in the card header */
+.we-mobile-phone .we-h-iconRefresh {
+  width: 38px; height: 38px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px; border: 1px solid var(--app-line);
+  background: var(--app-surface); color: var(--app-blue) !important; cursor: pointer;
+}
+.we-mobile-phone .we-h-iconRefresh * { color: var(--app-blue) !important; }
+.we-mobile-phone .we-cal-refreshIcon { margin-left: auto; }
+
+/* ---- Me tab (profile) ---- */
+.we-m-stack { display: grid; gap: 14px; padding-bottom: 8px; }
+.we-m-card {
+  padding: 16px;
+  border-radius: var(--m-radius);
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow-soft);
+  color: var(--app-text);
+}
+.we-m-cardHead { margin-bottom: 8px; }
+.we-m-cardTitle { font-size: 16px; font-weight: 900; }
+.we-m-cardSub { font-size: 13px; color: var(--app-muted); margin-top: 2px; }
+.we-m-rows { display: grid; }
+.we-m-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--app-line);
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  text-align: left;
+}
+.we-m-rows .we-m-row:first-child { border-top: 0; }
+.we-m-row.is-button { cursor: pointer; border-top: 0; }
+.we-m-rowIcon {
+  width: 34px; height: 34px; flex: none; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--app-blue) 12%, transparent);
+  color: var(--app-blue);
+}
+.we-m-rowLabel { flex: 1; font-size: 14px; font-weight: 700; color: var(--app-muted); }
+.we-m-rowValue { font-size: 15px; font-weight: 800; }
+.we-m-switch {
+  width: 44px; height: 26px; flex: none; border-radius: 999px; padding: 3px;
+  background: var(--app-line); transition: background .2s ease;
+}
+.we-m-switch span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s ease; }
+.we-m-switch.is-on { background: var(--app-blue); }
+.we-m-switch.is-on span { transform: translateX(18px); }
+.we-m-foot { font-size: 13px; color: var(--app-muted); text-align: center; }
+
+.we-m-btn {
+  min-height: 48px;
+  padding: 0 18px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--app-line, #e6ebf2);
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #111827);
+  font: inherit; font-size: 15px; font-weight: 800;
+  cursor: pointer;
+}
+.we-m-btn.block { width: 100%; }
+.we-m-btn.danger { border-color: transparent; background: color-mix(in srgb, var(--app-red, #d72b22) 12%, var(--app-surface, #fff)); color: var(--app-red, #d72b22); }
+.we-m-sheet .we-m-btn.danger { background: var(--app-red, #d72b22); color: #fff; }
+
+/* ---- Confirm sheet ---- */
+.we-m-sheetBackdrop {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(2, 6, 23, 0.5);
+  animation: weFade .15s ease;
+}
+.we-m-sheet {
+  --app-blue: #2466e8; --app-red: #d72b22; --app-text: #111827; --app-muted: #667085; --app-line: #e6ebf2; --app-surface: #ffffff;
+  width: min(100%, 460px);
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 24px 24px 0 0;
+  background: var(--app-surface);
+  color: var(--app-text);
+  display: grid; gap: 8px;
+  animation: weSheetUp .2s ease;
+}
+html.theme-dark .we-m-sheet { --app-text: #f8fafc; --app-muted: #a6b0c0; --app-line: #283344; --app-surface: #171e29; }
+.we-m-sheetTitle { font-size: 19px; font-weight: 900; }
+.we-m-sheetText { font-size: 14px; color: var(--app-muted); margin-bottom: 8px; }
+.we-m-sheetActions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@keyframes weFade { from { opacity: 0; } }
+@keyframes weSheetUp { from { transform: translateY(30px); opacity: 0; } }
+
+/* ---- Bottom tab bar: one accent, clear focus ---- */
+.we-mobile-phone .we-tab-btn:focus-visible { outline: 3px solid var(--app-blue); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .we-mobile-phone *, .we-m-sheet, .we-m-sheetBackdrop { animation: none !important; transition: none !important; }
+}
+.we-mobile-phone .we-mobile-highlightValue { font-size: 19px !important; }
+.we-mobile-phone .we-mobile-content .we-cal-root.is-embedded .we-cal-toolbar {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.we-mobile-phone .we-mobile-content .we-cal-root.is-embedded .we-cal-toolbar .we-cal-nav { width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+.we-mobile-phone .we-mobile-content .we-cal-root.is-embedded .we-cal-monthLabel { text-align: center; }
