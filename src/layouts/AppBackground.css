@@ -2,6 +2,8 @@
   position: fixed;
   inset: 0;
   z-index: 0;
+  overflow: hidden; /* blobs must not widen the page (iOS Safari zoom-out bug) */
+  pointer-events: none;
   background: #0b1220;
 }
 

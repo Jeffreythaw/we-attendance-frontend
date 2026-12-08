@@ -1719,3 +1719,38 @@ html.theme-dark .we-m-sheet { --app-text: #f8fafc; --app-muted: #a6b0c0; --app-l
 }
 .we-mobile-phone .we-mobile-content .we-cal-root.is-embedded .we-cal-toolbar .we-cal-nav { width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
 .we-mobile-phone .we-mobile-content .we-cal-root.is-embedded .we-cal-monthLabel { text-align: center; }
+
+/* ---- iPhone fit: the app is exactly the visible screen, tab bar always above Safari's address bar ---- */
+html:has(.we-mobile-stage),
+html:has(.we-mobile-stage) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html:has(.we-mobile-stage) #root { min-height: 0; }
+.we-mobile-stage {
+  position: fixed;
+  inset: 0;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+.we-mobile-phone {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+}
+.we-mobile-phone .we-mobile-shellMain {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.we-mobile-phone .we-tabs-shell.is-contained {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.we-mobile-phone .we-cal-readOnlyNote {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--app-muted);
+  text-align: center;
+}

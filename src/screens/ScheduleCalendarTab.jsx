@@ -574,7 +574,9 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
             <button type="submit" className="we-btn we-btn--save" disabled={saveBusy}>{saveBusy ? "Saving..." : "Save Schedule"}</button>
           </form>
         </Card>
-      ) : embedded ? null : (
+      ) : embedded ? (
+        <div className="we-cal-readOnlyNote">Schedules are assigned by your supervisor or admin.</div>
+      ) : (
         <Card className="we-glass-card">
           <div className="we-cal-sub">Read-only mode. Only Admin and Supervisor can add/edit schedule entries.</div>
         </Card>
