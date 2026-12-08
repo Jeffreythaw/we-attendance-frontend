@@ -145,12 +145,24 @@ export function SettingsScreen({
     }
   }
 
-  async function downloadLeaveAttachmentCommon(id, onNotFoundReload) {
+  async function downloadLeaveAttachmentCommon(id, onNotFoundReload, fallbackName) {
     setLeaveErr("");
     try {
       const { blob, contentDisposition } = await leaveApi.downloadAttachment(id);
-      const nameMatch = /filename="?([^";]+)"?/i.exec(contentDisposition || "");
-      const name = nameMatch?.[1] || `leave_${id}`;
+      const cd = contentDisposition || "";
+      const utf8Match = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cd);
+      const nameMatch = /filename="?([^";]+)"?/i.exec(cd);
+      let headerName = "";
+      if (utf8Match?.[1]) {
+        try {
+          headerName = decodeURIComponent(utf8Match[1].trim());
+        } catch {
+          headerName = utf8Match[1].trim();
+        }
+      } else if (nameMatch?.[1]) {
+        headerName = nameMatch[1].trim();
+      }
+      const name = headerName || fallbackName || `leave_${id}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -366,7 +378,7 @@ export function SettingsScreen({
 
                     <div className="we-s-leaveActions">
                       {r.hasAttachment ? (
-                        <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, reloadLeaves)}>
+                        <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, reloadLeaves, r.attachmentFileName || r.AttachmentFileName)}>
                           Download attachment
                         </button>
                       ) : null}
@@ -432,7 +444,7 @@ export function SettingsScreen({
 
                     <div className="we-s-leaveActions">
                       {r.hasAttachment ? (
-                        <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests)}>
+                        <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests, r.attachmentFileName || r.AttachmentFileName)}>
                           Download attachment
                         </button>
                       ) : null}
