@@ -82,6 +82,7 @@ function fmtLocation(lat, lng, acc) {
 
 export function ClockScreen({ onAuthError, user }) {
   const [open, setOpen] = useState(null);
+  const [openLoaded, setOpenLoaded] = useState(false);
   const [recent, setRecent] = useState([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -254,11 +255,18 @@ export function ClockScreen({ onAuthError, user }) {
     try {
       const o = await attendanceApi.open();
       setOpen(o);
+      setOpenLoaded(true);
       if (o?.requestedOtProjectName) setOtProjectName(o.requestedOtProjectName);
       if (o?.requestedCheckOutAt) setExpectedCheckOutAt(sgDateTimeInput(o.requestedCheckOutAt));
 
       const data = await attendanceApi.me();
-      const rows = Array.isArray(data) ? data : Array.isArray(data?.rows) ? data.rows : [];
+      const rows = [
+        ...(Array.isArray(data) ? data : Array.isArray(data?.rows) ? data.rows : []),
+      ];
+      const openId = o?.id ?? o?.Id;
+      if (o && !rows.some((r) => openId != null && (r?.id ?? r?.Id) === openId)) {
+        rows.unshift(o);
+      }
       try {
         const sch = await schedulesApi.entries(todayKey, todayKey);
         setTodaySchedules(Array.isArray(sch) ? sch : []);
@@ -268,6 +276,7 @@ export function ClockScreen({ onAuthError, user }) {
 
       // ✅ Today-only recent activity (timezone-safe)
       const todayRows = (rows || []).filter((r) => {
+        if (openId != null && (r?.id ?? r?.Id) === openId) return true;
         const dt = r?.checkInAt || r?.createdAt || r?.timestamp;
         if (!dt) return false;
 
@@ -336,6 +345,11 @@ export function ClockScreen({ onAuthError, user }) {
       const msg = e?.message || "Check-in failed";
       if (String(msg).includes("401") || String(msg).includes("403"))
         return onAuthError?.();
+      if (String(msg).toLowerCase().includes("already checked in")) {
+        await refresh();
+        setErr("You are already checked in. Your open session is shown below - you can check out now.");
+        return;
+      }
       setErr(msg);
     } finally {
       setBusy(false);
@@ -385,6 +399,12 @@ export function ClockScreen({ onAuthError, user }) {
 
       if (String(msg).includes("401") || String(msg).includes("403"))
         return onAuthError?.();
+
+      if (String(msg).toLowerCase().includes("no open check-in")) {
+        await refresh();
+        setErr("No open check-in found. Your latest status is shown below.");
+        return;
+      }
 
       // Overnight approval (backend returns 409)
       if (Number(e?.status) === 409) {
@@ -668,12 +688,14 @@ export function ClockScreen({ onAuthError, user }) {
                   </label>
 
                   <div className="we-clock-btnRow">
-                    <button className="we-btn" onClick={checkIn} disabled={busy}>
+                    <button className="we-btn" onClick={checkIn} disabled={busy || !openLoaded}>
                       {busy ? (
                         <span className="we-btn-spin">
                           <span className="spinner" />
                           Checking in…
                         </span>
+                      ) : !openLoaded ? (
+                        <>Loading status…</>
                       ) : (
                         <>Check in now</>
                       )}

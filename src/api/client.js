@@ -131,6 +131,7 @@ async function requestWithFallback(path, options = {}) {
     const base = API_BASES[i];
     const url = joinUrl(base, path);
     try {
+      let res;
       if (
         isNativeAppRuntime() &&
         /^https?:\/\//i.test(url) &&
@@ -147,7 +148,7 @@ async function requestWithFallback(path, options = {}) {
           typeof nativeRes?.data === "string"
             ? nativeRes.data
             : JSON.stringify(nativeRes?.data ?? null);
-        return {
+        res = {
           ok: nativeRes.status >= 200 && nativeRes.status < 300,
           status: nativeRes.status,
           text: async () => responseText,
@@ -166,9 +167,10 @@ async function requestWithFallback(path, options = {}) {
             },
           },
         };
+      } else {
+        res = await fetch(url, { method, headers, body });
       }
 
-      const res = await fetch(url, { method, headers, body });
       if (res.ok) return res;
 
       const text = await res.text().catch(() => "");
