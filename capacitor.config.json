@@ -3,7 +3,9 @@
   "appName": "WE Attendance",
   "webDir": "dist",
   "server": {
-    "androidScheme": "http"
+    "androidScheme": "http",
+    "url": "https://we-attendance-frontend.vercel.app",
+    "cleartext": false
   },
 	"plugins": {
 		"CapacitorHttp": {
