@@ -58,6 +58,27 @@ sdk.dir=/Users/<your-user>/Library/Android/sdk
 
 Then install/build from Android Studio or Gradle.
 
+### Live web mode
+
+`capacitor.config.json` sets `server.url` to the production web app
+(`https://we-attendance-frontend.vercel.app`). The Android app loads the live
+Vercel site, so every web deploy reaches workers without a new APK. Capacitor
+still injects its native bridge, so Geolocation and `CapacitorHttp` keep working.
+
+Rebuild and reinstall the APK only when native parts change (plugins,
+permissions, icon, `capacitor.config.json`). Bump `versionCode` and
+`versionName` in `android/app/build.gradle` each time, and sign with the same
+keystore (`android/keystore.properties`, never committed) so it installs as an
+update.
+
+```bash
+npm ci
+npm run android:release   # signed APK: android/app/build/outputs/apk/release/
+```
+
+To go back to a bundled (offline-capable) build, remove `server.url` and
+`server.cleartext` from `capacitor.config.json` and run `npm run cap:sync`.
+
 ## Mobile Notes
 
 - Native geolocation uses Capacitor Geolocation on Android.
