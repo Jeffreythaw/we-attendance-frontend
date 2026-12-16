@@ -2,29 +2,25 @@ import React from "react";
 import { Icon } from "./Icon";
 
 /**
- * Segmented light/dark control — appearance only; uses ThemeProvider setTheme.
+ * Compact track switch for light/dark — appearance only.
  */
 export default function ThemeModeSwitch({ theme, setTheme, className = "" }) {
+  const isDark = theme === "dark";
+
   return (
-    <div className={`we-themeMode ${className}`.trim()} role="group" aria-label="Colour mode">
-      <button
-        type="button"
-        className={`we-themeMode-btn ${theme === "light" ? "is-active" : ""}`}
-        aria-pressed={theme === "light"}
-        onClick={() => setTheme("light")}
-      >
-        <Icon name="sun" size={15} />
-        <span>Light</span>
-      </button>
-      <button
-        type="button"
-        className={`we-themeMode-btn ${theme === "dark" ? "is-active" : ""}`}
-        aria-pressed={theme === "dark"}
-        onClick={() => setTheme("dark")}
-      >
-        <Icon name="moon" size={15} />
-        <span>Dark</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className={`we-themeTrack ${isDark ? "is-dark" : "is-light"} ${className}`.trim()}
+      role="switch"
+      aria-checked={isDark}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+    >
+      <span className="we-themeTrack-rail" aria-hidden="true">
+        <Icon name="sun" size={12} className="we-themeTrack-icon we-themeTrack-sun" />
+        <Icon name="moon" size={12} className="we-themeTrack-icon we-themeTrack-moon" />
+      </span>
+      <span className="we-themeTrack-thumb" aria-hidden="true" />
+    </button>
   );
 }

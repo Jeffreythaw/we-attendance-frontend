@@ -24,7 +24,10 @@ export default function SupervisorDesktopShell({ user, logout }) {
       <div className="we-admin-wrap">
         <div className="we-admin-top">
           <div className="we-admin-brand">
-            <img src={weWordmark} alt="WE Engineering" className="we-admin-brandMark" />
+            <div className="we-admin-brandRow">
+              <img src={weWordmark} alt="WE Engineering" className="we-admin-brandMark" />
+              <ThemeModeSwitch theme={theme} setTheme={setTheme} />
+            </div>
             <div className="we-admin-user">
               <span className="we-admin-userName">{user?.username}</span>
               <span className="we-admin-userRole">{user?.role}</span>
@@ -56,7 +59,6 @@ export default function SupervisorDesktopShell({ user, logout }) {
           </div>
 
           <div className="we-admin-actions">
-            <ThemeModeSwitch theme={theme} setTheme={setTheme} />
             <button type="button" className="we-admin-logout" onClick={logout}>
               <Icon name="logout" size={16} />
               <span>Log out</span>
