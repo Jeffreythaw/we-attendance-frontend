@@ -162,6 +162,22 @@ function formatLongDate(date = new Date()) {
   }).format(date);
 }
 
+function singaporeHour(date = new Date()) {
+  const hourText = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SG_TZ,
+    hour: "numeric",
+    hour12: false,
+  }).format(date);
+  return Number(hourText);
+}
+
+function greetingForNow(date = new Date()) {
+  const hour = singaporeHour(date);
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 function formatShortDay(iso) {
   const date = new Date(`${iso}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return iso;
@@ -207,7 +223,8 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
   const [preApproveBusy, setPreApproveBusy] = useState(false);
   const [viewMode, setViewMode] = useState("overview");
   const [chartMode, setChartMode] = useState("weekly");
-  const { theme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
+  const greeting = greetingForNow();
 
   const mountedRef = useRef(true);
 
@@ -592,10 +609,24 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
         <div className="we-glass-card we-admin-hero we-ref-header">
           <div className="we-ref-topline">
             <span>{formatLongDate()}</span>
-            <div className="we-ref-user"><span className="we-ref-bell" aria-label="Notifications">♧</span><span className="we-ref-avatar">{String(user?.username || "A").slice(0, 1).toUpperCase()}</span><strong>{user?.username || "Admin"}</strong></div>
+            <div className="we-ref-user">
+              <button
+                type="button"
+                className="we-admin-themeBtn"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+              </button>
+              <span className="we-ref-avatar">{String(user?.username || "A").slice(0, 1).toUpperCase()}</span>
+              <strong>{user?.username || "Admin"}</strong>
+            </div>
           </div>
           <div className="we-ref-welcome">
-            <div><div className="we-admin-title">Good morning, {user?.username || "Admin"}</div><div className="we-admin-sub">{formatLongDate()}</div></div>
+            <div>
+              <div className="we-admin-title">{greeting}, {user?.username || "Admin"}</div>
+              <div className="we-admin-sub">{formatLongDate()}</div>
+            </div>
             <button className="we-btn we-btn--refresh" onClick={() => load({ from, to })} disabled={busy}>{busy ? "Loading…" : "Refresh"}</button>
           </div>
           <div className="we-ref-controls">

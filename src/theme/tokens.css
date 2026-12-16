@@ -1,7 +1,7 @@
 /**
  * WE Design Tokens — canonical (Obsidian-Mind WE_Design_Tokens v1.1)
  * Attendance page background uses --color-bg-alt; cards use --color-surface.
- * Dark mode is out of scope for v1 — light tokens only.
+ * Light is default; html.theme-dark swaps surfaces while keeping WE primary/accent.
  */
 
 :root {
@@ -79,8 +79,34 @@
   --we-row-hover: var(--color-row-hover);
 }
 
-/* v1: dark mode not shipped — keep dark class mapped to light tokens */
-html.theme-dark,
 html.theme-light {
   color-scheme: light;
+}
+
+html.theme-dark {
+  color-scheme: dark;
+  --color-bg: #0b1220;
+  --color-bg-alt: #111827;
+  --color-surface: #152033;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+  --color-border: #334155;
+  --color-info-bg: #1a2740;
+  --color-row-hover: #1c2a40;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+
+  --we-bg: var(--color-bg-alt);
+  --we-bg-grad: linear-gradient(180deg, #0b1220 0%, #111827 100%);
+  --we-blob-opacity: 0.22;
+  --we-surface: var(--color-surface);
+  --we-surface-2: var(--color-info-bg);
+  --we-border: var(--color-border);
+  --we-text: var(--color-text);
+  --we-muted: var(--color-text-muted);
+  --we-control-bg: var(--color-surface);
+  --we-control-border: var(--color-border);
+  --we-card-shadow: var(--shadow-card);
+  --we-shadow: var(--shadow-card);
+  --we-info-bg: var(--color-info-bg);
+  --we-row-hover: var(--color-row-hover);
 }
