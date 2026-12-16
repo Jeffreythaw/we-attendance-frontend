@@ -3,13 +3,15 @@ import { SettingsScreen } from "../screens/SettingsScreen";
 import { ClockScreen } from "../screens/ClockScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import AppBackground from "./AppBackground";
+import ThemeModeSwitch from "../components/ThemeModeSwitch";
+import { Icon } from "../components/Icon";
 import weWordmark from "../assets/WE_Eng.png";
 import { useTheme } from "../theme/context";
 import "./AdminDesktopShell.css";
 
 export default function SupervisorDesktopShell({ user, logout }) {
   const [tab, setTab] = useState("clock");
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   function onAuthError() {
     alert("Session expired. Please login again.");
@@ -23,7 +25,10 @@ export default function SupervisorDesktopShell({ user, logout }) {
         <div className="we-admin-top">
           <div className="we-admin-brand">
             <img src={weWordmark} alt="WE Engineering" className="we-admin-brandMark" />
-            <div className="we-admin-user">{user?.username} • {user?.role}</div>
+            <div className="we-admin-user">
+              <span className="we-admin-userName">{user?.username}</span>
+              <span className="we-admin-userRole">{user?.role}</span>
+            </div>
           </div>
 
           <div className="we-admin-tabs">
@@ -32,34 +37,30 @@ export default function SupervisorDesktopShell({ user, logout }) {
               className={`we-admin-tab ${tab === "clock" ? "is-active" : ""}`}
               onClick={() => setTab("clock")}
             >
-              ⏱️ Clock
+              Clock
             </button>
             <button
               type="button"
               className={`we-admin-tab ${tab === "history" ? "is-active" : ""}`}
               onClick={() => setTab("history")}
             >
-              📜 History
+              History
             </button>
             <button
               type="button"
               className={`we-admin-tab ${tab === "settings" ? "is-active" : ""}`}
               onClick={() => setTab("settings")}
             >
-              ⚙️ Settings
+              Settings
             </button>
           </div>
 
           <div className="we-admin-actions">
-            <button
-              type="button"
-              className="we-admin-themeSwitch"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+            <ThemeModeSwitch theme={theme} setTheme={setTheme} />
+            <button type="button" className="we-admin-logout" onClick={logout}>
+              <Icon name="logout" size={16} />
+              <span>Log out</span>
             </button>
-            <button type="button" className="we-admin-logout" onClick={logout}>🚪 Log out</button>
           </div>
         </div>
 
