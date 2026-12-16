@@ -223,7 +223,7 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
   const [preApproveBusy, setPreApproveBusy] = useState(false);
   const [viewMode, setViewMode] = useState("overview");
   const [chartMode, setChartMode] = useState("weekly");
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const greeting = greetingForNow();
 
   const mountedRef = useRef(true);
@@ -610,14 +610,6 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
           <div className="we-ref-topline">
             <span>{formatLongDate()}</span>
             <div className="we-ref-user">
-              <button
-                type="button"
-                className="we-admin-themeBtn"
-                onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              >
-                {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
-              </button>
               <span className="we-ref-avatar">{String(user?.username || "A").slice(0, 1).toUpperCase()}</span>
               <strong>{user?.username || "Admin"}</strong>
             </div>

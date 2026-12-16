@@ -7,13 +7,25 @@ import { SettingsScreen } from "../screens/SettingsScreen";
 import ScheduleCalendarTab from "../screens/ScheduleCalendarTab";
 import SopLibrary from "../screens/SopLibrary";
 import AppBackground from "./AppBackground";
+import ThemeModeSwitch from "../components/ThemeModeSwitch";
+import { Icon } from "../components/Icon";
 import weWordmark from "../assets/WE_Eng.png";
 import { useTheme } from "../theme/context";
 import "./AdminDesktopShell.css";
 
+const NAV = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "employees", label: "Employees" },
+  { id: "quotations", label: "Quotes" },
+  { id: "payslips", label: "Payslips" },
+  { id: "calendar", label: "Calendar" },
+  { id: "sop", label: "SOP Library" },
+  { id: "settings", label: "Settings" },
+];
+
 export default function AdminDesktopShell({ user, logout }) {
   const [tab, setTab] = useState("dashboard");
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   function onAuthError() {
     alert("Session expired. Please login again.");
@@ -27,29 +39,31 @@ export default function AdminDesktopShell({ user, logout }) {
         <aside className="we-admin-top">
           <div className="we-admin-brand">
             <img src={weWordmark} alt="WE Engineering" className="we-admin-brandMark" />
-            <div className="we-admin-user">{user?.username} • {user?.role}</div>
+            <div className="we-admin-user">
+              <span className="we-admin-userName">{user?.username}</span>
+              <span className="we-admin-userRole">{user?.role}</span>
+            </div>
           </div>
 
           <nav className="we-admin-tabs" aria-label="Admin navigation">
-            <button type="button" className={`we-admin-tab ${tab === "dashboard" ? "is-active" : ""}`} onClick={() => setTab("dashboard")}>🧭 Dashboard</button>
-            <button type="button" className={`we-admin-tab ${tab === "employees" ? "is-active" : ""}`} onClick={() => setTab("employees")}>👥 Employees</button>
-            <button type="button" className={`we-admin-tab ${tab === "quotations" ? "is-active" : ""}`} onClick={() => setTab("quotations")}>🧾 Quotes</button>
-            <button type="button" className={`we-admin-tab ${tab === "payslips" ? "is-active" : ""}`} onClick={() => setTab("payslips")}>💵 Payslips</button>
-            <button type="button" className={`we-admin-tab ${tab === "calendar" ? "is-active" : ""}`} onClick={() => setTab("calendar")}>📅 Calendar</button>
-            <button type="button" className={`we-admin-tab ${tab === "sop" ? "is-active" : ""}`} onClick={() => setTab("sop")}>📚 SOP Library</button>
-            <button type="button" className={`we-admin-tab ${tab === "settings" ? "is-active" : ""}`} onClick={() => setTab("settings")}>⚙️ Settings</button>
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`we-admin-tab ${tab === item.id ? "is-active" : ""}`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
           <div className="we-admin-actions">
-            <button
-              type="button"
-              className="we-admin-themeSwitch"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+            <ThemeModeSwitch theme={theme} setTheme={setTheme} />
+            <button type="button" className="we-admin-logout" onClick={logout}>
+              <Icon name="logout" size={16} />
+              <span>Log out</span>
             </button>
-            <button type="button" className="we-admin-logout" onClick={logout}>🚪 Log out</button>
           </div>
         </aside>
 

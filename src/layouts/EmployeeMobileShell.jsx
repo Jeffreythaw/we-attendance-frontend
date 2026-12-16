@@ -121,7 +121,7 @@ function ProfilePanel({ user, onSignOut }) {
 
 export default function EmployeeMobileShell({ user, logout }) {
   const [tab, setTab] = useState("clock");
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [summaries, setSummaries] = useState({});
   const [confirmOut, setConfirmOut] = useState(false);
 
@@ -201,10 +201,10 @@ export default function EmployeeMobileShell({ user, logout }) {
                 <button
                   type="button"
                   className="we-mobile-themeSwitch"
-                  onClick={toggleTheme}
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                   aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 >
-                  {theme === "dark" ? "☀️" : "🌙"}
+                  <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
                 </button>
                 <button
                   type="button"
