@@ -671,9 +671,9 @@ html.theme-light .we-h-dateInput[type="date"]::-webkit-calendar-picker-indicator
   white-space: nowrap;
 }
 .we-h-pill.open {
-  background: rgba(34, 197, 94, 0.14);
-  border-color: rgba(34, 197, 94, 0.28);
-  color: #bbf7d0;
+  background: color-mix(in srgb, var(--color-success, #1e7b34) 12%, var(--color-surface, #fff));
+  border-color: color-mix(in srgb, var(--color-success, #1e7b34) 28%, var(--color-border, #d9e1e8));
+  color: var(--color-success, #1e7b34);
 }
 .we-h-pill.closed {
   background: var(--we-surface-2);
@@ -723,6 +723,71 @@ html.theme-light .we-h-dateInput[type="date"]::-webkit-calendar-picker-indicator
 }
 .we-h-noteVal {
   opacity: 0.9;
+}
+
+.we-h-correctRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min, 44px);
+}
+.we-h-correctBtn {
+  border: 0;
+  background: none;
+  color: var(--color-accent, #2e75b6);
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 0;
+  min-height: var(--touch-min, 44px);
+}
+.we-h-correctHint {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted, #5a6b7b);
+}
+.we-h-correctForm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--color-border, #d9e1e8);
+  background: var(--color-info-bg, #eaf1f8);
+}
+.we-h-correctField {
+  display: grid;
+  gap: 4px;
+}
+.we-h-correctField label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text, #1a1a1a);
+}
+.we-h-correctField input,
+.we-h-correctField textarea {
+  min-height: var(--touch-min, 44px);
+  border-radius: var(--radius-button, 8px);
+  border: 1px solid var(--color-border, #d9e1e8);
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #1a1a1a);
+  padding: 8px 10px;
+  font: inherit;
+}
+.we-h-correctActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.we-h-correctMsg {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button, 8px);
+  background: color-mix(in srgb, var(--color-warning, #b26a00) 12%, #fff);
+  border: 1px solid color-mix(in srgb, var(--color-warning, #b26a00) 28%, #d9e1e8);
+  color: var(--color-warning, #b26a00);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .we-h-footSpace {

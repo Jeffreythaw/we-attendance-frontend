@@ -1,32 +1,4 @@
-:root {
-  --we-bg: #0f1726;
-  --we-bg-grad: radial-gradient(145% 130% at 0% 0%, #1c2940 0%, #111b2f 45%, #0a1221 100%);
-  --we-blob-1: radial-gradient(circle at 30% 30%, #4f6fa6, transparent 58%);
-  --we-blob-2: radial-gradient(circle at 30% 30%, #3f5f8f, transparent 56%);
-  --we-blob-3: radial-gradient(circle at 30% 30%, #6587b3, transparent 60%);
-  --we-blob-opacity: 0.34;
-  --we-surface: rgba(15, 23, 42, 0.62);
-  --we-surface-2: rgba(15, 23, 42, 0.46);
-  --we-border: rgba(255, 255, 255, 0.16);
-  --we-text: #e6edf8;
-  --we-muted: rgba(203, 213, 225, 0.78);
-  --we-control-bg: rgba(15, 23, 42, 0.52);
-  --we-control-border: rgba(255, 255, 255, 0.18);
-  --we-accent-a: #6e8dff;
-  --we-accent-b: #6aa9ff;
-  --we-primary-grad: linear-gradient(135deg, var(--we-accent-a), var(--we-accent-b));
-  --we-card-shadow: 0 18px 42px rgba(2, 6, 23, 0.34);
-  --we-shadow: 0 16px 40px rgba(2, 6, 23, 0.32);
-
-  --we-radius-card: 16px;
-  --we-radius-control: 12px;
-  --we-radius-pill: 999px;
-  --we-space-1: 8px;
-  --we-space-2: 10px;
-  --we-space-3: 12px;
-  --we-space-4: 14px;
-}
-
+/* Token values live in theme/tokens.css (canonical WE Design Tokens). */
 html,
 body {
   height: 100%;
@@ -36,7 +8,7 @@ body {
   margin: 0;
   background: var(--we-bg);
   color: var(--we-text);
-  font-family: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
 }
 
 #root {
@@ -47,31 +19,11 @@ body {
   min-height: 100vh;
 }
 
-html.theme-light {
-  --we-bg: #eef3fb;
-  --we-bg-grad: radial-gradient(160% 140% at 0% 0%, #f8fbff 0%, #ebf1fa 47%, #e4ecf8 100%);
-  --we-blob-1: radial-gradient(circle at 30% 30%, #a8bbd9, transparent 58%);
-  --we-blob-2: radial-gradient(circle at 30% 30%, #9bb4d4, transparent 56%);
-  --we-blob-3: radial-gradient(circle at 30% 30%, #c5d4e8, transparent 60%);
-  --we-blob-opacity: 0.24;
-  --we-surface: rgba(255, 255, 255, 0.9);
-  --we-surface-2: rgba(255, 255, 255, 0.8);
-  --we-border: rgba(35, 58, 92, 0.26);
-  --we-text: #132949;
-  --we-muted: rgba(54, 77, 109, 0.8);
-  --we-control-bg: rgba(255, 255, 255, 0.96);
-  --we-control-border: rgba(35, 58, 92, 0.28);
-  --we-accent-a: #4d7dff;
-  --we-accent-b: #5ea8ff;
-  --we-card-shadow: 0 16px 34px rgba(56, 84, 126, 0.18);
-  --we-shadow: 0 12px 30px rgba(58, 84, 129, 0.16);
-}
-
 .we-card,
 .we-glass-card {
   background: var(--we-surface);
   border: 1px solid var(--we-border);
-  border-radius: 18px;
+  border-radius: var(--we-radius-card);
   box-shadow: var(--we-card-shadow);
 }
 
@@ -95,7 +47,9 @@ textarea::placeholder {
 
 .we-btn {
   background: var(--we-primary-grad);
-  color: #f8fbff;
+  color: var(--we-on-primary);
+  border-radius: var(--we-radius-control);
+  min-height: var(--we-touch-min);
 }
 
 :where(
@@ -136,13 +90,13 @@ textarea::placeholder {
 
 :where(.we-btn, .we-s-apply, .we-a-apply, .we-h-refresh, .we-admin-refresh, .we-reportLoadBtn) {
   background: var(--we-primary-grad) !important;
-  color: #f8fbff !important;
+  color: var(--we-on-primary) !important;
   border: 0 !important;
 }
 
 :where(.we-btn.danger, .we-s-btn.danger, .we-a-logout, .we-s-logout) {
-  background: linear-gradient(135deg, #ef476f, #ec4899) !important;
-  color: #fff !important;
+  background: linear-gradient(135deg, var(--color-danger), color-mix(in srgb, var(--color-danger) 70%, #7a1814)) !important;
+  color: var(--we-on-primary) !important;
 }
 
 .we-btn,
@@ -212,47 +166,47 @@ textarea::placeholder {
 
 /* ---------- Global Button Actions ---------- */
 :where(.we-btn--refresh, .we-btn--load, .we-btn--apply) {
-  background: linear-gradient(135deg, #4f7dff, #57a7ff) !important;
-  color: #f8fbff !important;
+  background: var(--we-primary-grad) !important;
+  color: var(--we-on-primary) !important;
   border-color: transparent !important;
 }
 
 :where(.we-btn--save, .we-btn--approve) {
-  background: linear-gradient(135deg, #0ea86a, #22c55e) !important;
-  color: #f8fbff !important;
+  background: linear-gradient(135deg, var(--color-success), color-mix(in srgb, var(--color-success) 70%, #0f5a24)) !important;
+  color: var(--we-on-primary) !important;
   border-color: transparent !important;
 }
 
 :where(.we-btn--edit) {
-  background: linear-gradient(135deg, #b26fff, #7f8cff) !important;
-  color: #f8fbff !important;
+  background: linear-gradient(135deg, var(--color-accent), var(--color-primary)) !important;
+  color: var(--we-on-primary) !important;
   border-color: transparent !important;
 }
 
 :where(.we-btn--delete) {
-  background: linear-gradient(135deg, #ef476f, #f97316) !important;
-  color: #fff !important;
+  background: linear-gradient(135deg, var(--color-danger), color-mix(in srgb, var(--color-danger) 70%, #7a1814)) !important;
+  color: var(--we-on-primary) !important;
   border-color: transparent !important;
 }
 
 :where(.we-btn-soft.we-btn--refresh, .we-btn-mini.we-btn--refresh, .we-btn-soft.we-btn--load, .we-btn-soft.we-btn--apply) {
-  background: color-mix(in srgb, #5d8dff 28%, var(--we-surface-2)) !important;
-  border-color: color-mix(in srgb, #5d8dff 48%, var(--we-border)) !important;
+  background: color-mix(in srgb, var(--color-accent) 18%, var(--we-surface-2)) !important;
+  border-color: color-mix(in srgb, var(--color-accent) 42%, var(--we-border)) !important;
 }
 
 :where(.we-btn-soft.we-btn--save, .we-btn-mini.we-btn--save, .we-btn-soft.we-btn--approve) {
-  background: color-mix(in srgb, #1eb879 28%, var(--we-surface-2)) !important;
-  border-color: color-mix(in srgb, #1eb879 50%, var(--we-border)) !important;
+  background: color-mix(in srgb, var(--color-success) 18%, var(--we-surface-2)) !important;
+  border-color: color-mix(in srgb, var(--color-success) 42%, var(--we-border)) !important;
 }
 
 :where(.we-btn-soft.we-btn--edit, .we-btn-mini.we-btn--edit) {
-  background: color-mix(in srgb, #8d7bff 28%, var(--we-surface-2)) !important;
-  border-color: color-mix(in srgb, #8d7bff 50%, var(--we-border)) !important;
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--we-surface-2)) !important;
+  border-color: color-mix(in srgb, var(--color-primary) 40%, var(--we-border)) !important;
 }
 
 :where(.we-btn-soft.we-btn--delete, .we-btn-mini.we-btn--delete) {
-  background: color-mix(in srgb, #ef476f 26%, var(--we-surface-2)) !important;
-  border-color: color-mix(in srgb, #ef476f 52%, var(--we-border)) !important;
+  background: color-mix(in srgb, var(--color-danger) 14%, var(--we-surface-2)) !important;
+  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--we-border)) !important;
 }
 
 :where(input, select, textarea, .we-input, .we-input input, .we-input select, .we-admin-select, .we-cal-filter) {
@@ -354,26 +308,62 @@ html.theme-light :where(
   color: var(--we-muted);
 }
 
+.we-admin-tab.is-active,
+.we-tab-btn.is-active,
 html.theme-light .we-admin-tab.is-active,
 html.theme-light .we-tab-btn.is-active {
-  color: #0d2a57;
-  background: linear-gradient(135deg, rgba(79, 125, 255, 0.34), rgba(102, 162, 255, 0.3));
-  border-color: rgba(33, 66, 120, 0.3);
+  color: var(--color-primary-dark);
+  background: var(--color-info-bg);
+  border-color: var(--color-border);
 }
 
+.we-admin-top,
+.we-mobile-phone,
+.we-mobile-header,
+.we-tabs-shell.is-contained,
+.we-tabs-shell.is-fixed,
 html.theme-light .we-admin-top,
 html.theme-light .we-mobile-phone,
 html.theme-light .we-mobile-header,
 html.theme-light .we-tabs-shell.is-contained,
 html.theme-light .we-tabs-shell.is-fixed {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(27, 52, 93, 0.2);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  border-color: var(--color-border);
 }
 
+.we-admin-brandMark,
+.we-mobile-brandMark,
 html.theme-light .we-admin-brandMark,
 html.theme-light .we-mobile-brandMark {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(27, 52, 93, 0.2);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.we-success {
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-success) 28%, var(--color-border));
+  color: var(--color-success);
+  border-radius: var(--radius-button);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.we-warn,
+.we-clock-offlineBanner {
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
+  color: var(--color-warning);
+  border-radius: var(--radius-button);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.we-error {
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
+  color: var(--color-danger);
 }
 
 /* ---------- Global Background Harmony ---------- */

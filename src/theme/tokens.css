@@ -1,0 +1,86 @@
+/**
+ * WE Design Tokens — canonical (Obsidian-Mind WE_Design_Tokens v1.1)
+ * Attendance page background uses --color-bg-alt; cards use --color-surface.
+ * Dark mode is out of scope for v1 — light tokens only.
+ */
+
+:root {
+  /* ---- Canonical colour identity ---- */
+  --color-primary: #1f4e79;
+  --color-primary-dark: #163a5c;
+  --color-accent: #2e75b6;
+  --color-on-primary: #ffffff;
+
+  /* ---- Surfaces and text ---- */
+  --color-bg: #ffffff;
+  --color-bg-alt: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+  --color-text-muted: #5a6b7b;
+  --color-border: #d9e1e8;
+  --color-info-bg: #eaf1f8;
+  --color-row-hover: #f0f4f8;
+
+  /* ---- Status ---- */
+  --color-success: #1e7b34;
+  --color-warning: #b26a00;
+  --color-danger: #b3261e;
+
+  /* ---- Spacing / shape ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-card: 12px;
+  --radius-button: 8px;
+  --radius-chip: 12px;
+  --shadow-card: 0 1px 3px rgba(16, 42, 67, 0.08);
+  --touch-min: 44px;
+  --clock-button-height: 56px;
+
+  /* ---- Typography ---- */
+  --font-sans: "Segoe UI", -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* ---- App aliases (existing --we-* consumers) ---- */
+  --we-bg: var(--color-bg-alt);
+  --we-bg-grad: linear-gradient(180deg, var(--color-bg-alt) 0%, #eef2f6 100%);
+  --we-blob-1: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-accent) 28%, transparent), transparent 58%);
+  --we-blob-2: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 56%);
+  --we-blob-3: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-info-bg) 80%, transparent), transparent 60%);
+  --we-blob-opacity: 0.35;
+  --we-surface: var(--color-surface);
+  --we-surface-2: var(--color-info-bg);
+  --we-border: var(--color-border);
+  --we-text: var(--color-text);
+  --we-muted: var(--color-text-muted);
+  --we-control-bg: var(--color-surface);
+  --we-control-border: var(--color-border);
+  --we-accent-a: var(--color-primary);
+  --we-accent-b: var(--color-accent);
+  --we-primary-grad: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  --we-card-shadow: var(--shadow-card);
+  --we-shadow: var(--shadow-card);
+  --we-radius-card: var(--radius-card);
+  --we-radius-control: var(--radius-button);
+  --we-radius-pill: 999px;
+  --we-space-1: var(--space-2);
+  --we-space-2: 10px;
+  --we-space-3: var(--space-3);
+  --we-space-4: 14px;
+  --we-touch-min: var(--touch-min);
+  --we-clock-btn-h: var(--clock-button-height);
+  --we-success: var(--color-success);
+  --we-warning: var(--color-warning);
+  --we-danger: var(--color-danger);
+  --we-on-primary: var(--color-on-primary);
+  --we-info-bg: var(--color-info-bg);
+  --we-row-hover: var(--color-row-hover);
+}
+
+/* v1: dark mode not shipped — keep dark class mapped to light tokens */
+html.theme-dark,
+html.theme-light {
+  color-scheme: light;
+}

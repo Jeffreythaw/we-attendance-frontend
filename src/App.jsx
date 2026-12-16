@@ -29,6 +29,8 @@ function useMobileShell() {
 function AuthedApp({ user, logout }) {
   const isMobileShell = useMobileShell();
 
+  // Admin desktop shell. Mobile shell for phone (workers + supervisors) — no pay editing.
+  // Desktop non-admin (including Supervisor role) uses SupervisorDesktopShell.
   if ((user?.role || "").toLowerCase() === "admin") return <AdminDesktopShell user={user} logout={logout} />;
   if (isMobileShell) return <EmployeeMobileShell user={user} logout={logout} />;
   return <SupervisorDesktopShell user={user} logout={logout} />;

@@ -160,6 +160,30 @@ function prevMonthRangeIso(baseDate) {
   return { fromIso, toIso };
 }
 
+/** Corrections allowed for current + previous calendar month only (SGT). */
+function isWithinCorrectionWindow(isoDay, baseDate = new Date()) {
+  if (!isoDay) return false;
+  const current = monthRangeIso(baseDate);
+  const prev = prevMonthRangeIso(baseDate);
+  if (!current.fromIso || !prev.fromIso) return false;
+  return isoDay >= prev.fromIso && isoDay <= current.toIso;
+}
+
+function sgDateTimeLocal(value) {
+  const d = parseApiDate(value);
+  if (!d) return "";
+  const date = isoDateInSg(d);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SG_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const hour = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${date}T${hour}:${minute}`;
+}
+
 function isLate(checkInAt) {
   const d = parseApiDate(checkInAt);
   if (!d) return false;
@@ -218,6 +242,8 @@ export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [correctionDraft, setCorrectionDraft] = useState(null);
+  const [correctionMsg, setCorrectionMsg] = useState("");
 
   const [q, setQ] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -960,6 +986,9 @@ export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
                 const otSplit = r.checkOutAt
                   ? `Mon-Fri ${formatHm(monFriOt)} | Sat ${formatHm(satOt)} | Sun/PH ${formatHm(sunPhOt)}`
                   : "—";
+                const dayKey = isoDateInSg(parseApiDate(r.checkInAt));
+                const canCorrect = isWithinCorrectionWindow(dayKey, now);
+                const drafting = correctionDraft?.id === r.id;
 
                 return (
                   <div key={r.id} className="we-h-item">
@@ -1000,9 +1029,98 @@ export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
                         <span className="we-h-noteVal">{r.note}</span>
                       </div>
                     ) : null}
+
+                    <div className="we-h-correctRow">
+                      {canCorrect ? (
+                        drafting ? null : (
+                          <button
+                            type="button"
+                            className="we-h-correctBtn"
+                            onClick={() => {
+                              setCorrectionMsg("");
+                              setCorrectionDraft({
+                                id: r.id,
+                                date: dayKey,
+                                proposedIn: sgDateTimeLocal(r.checkInAt),
+                                proposedOut: r.checkOutAt ? sgDateTimeLocal(r.checkOutAt) : "",
+                                reason: "",
+                              });
+                            }}
+                          >
+                            Request correction
+                          </button>
+                        )
+                      ) : (
+                        <div className="we-h-correctHint">Ask your supervisor in the office.</div>
+                      )}
+                    </div>
+
+                    {drafting ? (
+                      <form
+                        className="we-h-correctForm"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const reason = String(correctionDraft.reason || "").trim();
+                          if (!reason) {
+                            setCorrectionMsg("Reason is required.");
+                            return;
+                          }
+                          // Backend correction API not available yet — keep UX policy-aligned.
+                          setCorrectionMsg(
+                            "Correction request UI is ready. Backend endpoint is required before this can be submitted."
+                          );
+                          setCorrectionDraft(null);
+                        }}
+                      >
+                        <div className="we-h-correctField">
+                          <label>Date</label>
+                          <input value={correctionDraft.date} readOnly />
+                        </div>
+                        <div className="we-h-correctField">
+                          <label>Proposed in</label>
+                          <input
+                            type="datetime-local"
+                            value={correctionDraft.proposedIn}
+                            onChange={(ev) =>
+                              setCorrectionDraft((d) => ({ ...d, proposedIn: ev.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="we-h-correctField">
+                          <label>Proposed out</label>
+                          <input
+                            type="datetime-local"
+                            value={correctionDraft.proposedOut}
+                            onChange={(ev) =>
+                              setCorrectionDraft((d) => ({ ...d, proposedOut: ev.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="we-h-correctField">
+                          <label>Reason *</label>
+                          <textarea
+                            value={correctionDraft.reason}
+                            onChange={(ev) =>
+                              setCorrectionDraft((d) => ({ ...d, reason: ev.target.value }))
+                            }
+                            rows={2}
+                            required
+                          />
+                        </div>
+                        <div className="we-h-correctActions">
+                          <button type="button" className="we-btn-soft" onClick={() => setCorrectionDraft(null)}>
+                            Cancel
+                          </button>
+                          <button type="submit" className="we-btn">
+                            Submit request
+                          </button>
+                        </div>
+                      </form>
+                    ) : null}
                   </div>
                 );
               })}
+              {correctionMsg ? <div className="we-h-correctMsg" role="status">{correctionMsg}</div> : null}
             </div>
           )}
         </div>

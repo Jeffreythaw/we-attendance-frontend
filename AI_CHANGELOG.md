@@ -12,6 +12,38 @@
 
 ## Entries
 
+### 2026-12-16 18:05 (Asia/Singapore)
+- Objective:
+  - Apply Obsidian-Mind WE Design Tokens (v1.1) and Attendance Policies (v1.0) to the React attendance frontend.
+  - Light-mode-only v1; non-blocking GPS; offline clock queue UX; correction window captions.
+- Files changed:
+  - `src/theme/tokens.css` (new)
+  - `src/theme/ThemeProvider.jsx`
+  - `src/utils/offlineClockQueue.js` (new)
+  - `src/main.jsx`
+  - `src/App.css`
+  - `src/App.jsx`
+  - `src/index.css`
+  - `src/layouts/EmployeeMobileShell.jsx`
+  - `src/layouts/AdminDesktopShell.jsx`
+  - `src/layouts/SupervisorDesktopShell.jsx`
+  - `src/screens/ClockScreen.jsx`
+  - `src/screens/ClockScreen.css`
+  - `src/screens/HistoryScreen.jsx`
+  - `src/screens/HistoryScreen.css`
+  - `AI_CHANGELOG.md`
+- Validation:
+  - `npm run lint`: pass (0 errors; pre-existing-style exhaustive-deps disable on GPS poll)
+  - `npm run build`: pass
+- Security notes:
+  - No secrets added. Location remains optional on punch; API still receives `location: null` when GPS unavailable.
+  - Pay/OT still display-only from backend; no client recalculation.
+- Follow-up / blocked on backend:
+  - Correction request submit needs a backend endpoint (UI form is ready; submit is blocked with a clear message).
+  - Site/area name under clock prefers API geofence / reverse-lookup label when provided; otherwise shows recorded coords caption or "Location not recorded".
+  - Full Burmese i18n toggle stubbed in Profile as "Coming soon".
+  - Mobile supervisor Team/Approvals compact home still a follow-up (desktop supervisor shell remains).
+
 ### 2026-03-07 23:42 (Asia/Singapore)
 - Objective:
   - Split authenticated UI into two shells:

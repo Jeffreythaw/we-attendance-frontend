@@ -9,11 +9,9 @@ import SopLibrary from "../screens/SopLibrary";
 import AppBackground from "./AppBackground";
 import weWordmark from "../assets/WE_Eng.png";
 import "./AdminDesktopShell.css";
-import { useTheme } from "../theme/context";
 
 export default function AdminDesktopShell({ user, logout }) {
   const [tab, setTab] = useState("dashboard");
-  const { theme, toggleTheme } = useTheme();
 
   function onAuthError() {
     alert("Session expired. Please login again.");
@@ -41,9 +39,6 @@ export default function AdminDesktopShell({ user, logout }) {
           </nav>
 
           <div className="we-admin-actions">
-            <button type="button" className="we-admin-themeSwitch" onClick={toggleTheme}>
-              {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
-            </button>
             <button type="button" className="we-admin-logout" onClick={logout}>🚪 Log out</button>
           </div>
         </aside>

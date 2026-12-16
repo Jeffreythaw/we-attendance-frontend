@@ -8,7 +8,6 @@ import { Tabs } from "../components/Tabs";
 import { Icon } from "../components/Icon";
 import weLogo from "../assets/welogo.png";
 import "./EmployeeMobileShell.css";
-import { useTheme } from "../theme/context";
 
 const TAB_COPY = {
   clock: { title: (name) => `Welcome, ${name}`, description: "Check in when you start and check out before you leave." },
@@ -47,7 +46,7 @@ function ConfirmSheet({ open, title, message, confirmLabel, onConfirm, onCancel 
   );
 }
 
-function ProfilePanel({ user, theme, onToggleTheme, onSignOut }) {
+function ProfilePanel({ user, onSignOut }) {
   const name = String(user?.username || "—");
   const rows = [
     { icon: "user", label: "Username", value: name },
@@ -76,12 +75,18 @@ function ProfilePanel({ user, theme, onToggleTheme, onSignOut }) {
       <section className="we-m-card">
         <div className="we-m-cardHead">
           <div className="we-m-cardTitle">Preferences</div>
+          <div className="we-m-cardSub">English ships first in v1</div>
         </div>
-        <button type="button" className="we-m-row is-button" onClick={onToggleTheme}>
-          <span className="we-m-rowIcon"><Icon name={theme === "dark" ? "moon" : "sun"} size={18} /></span>
-          <span className="we-m-rowLabel">Appearance</span>
-          <span className="we-m-rowValue">{theme === "dark" ? "Dark" : "Light"}</span>
-          <span className={`we-m-switch ${theme === "dark" ? "is-on" : ""}`} aria-hidden="true"><span /></span>
+        <div className="we-m-row" aria-disabled="true">
+          <span className="we-m-rowIcon"><Icon name="note" size={18} /></span>
+          <span className="we-m-rowLabel">Language</span>
+          <span className="we-m-rowValue">English</span>
+        </div>
+        <button type="button" className="we-m-row is-button" disabled title="Burmese toggle coming in a later release">
+          <span className="we-m-rowIcon"><Icon name="note" size={18} /></span>
+          <span className="we-m-rowLabel">Burmese</span>
+          <span className="we-m-rowValue">Coming soon</span>
+          <span className="we-m-switch" aria-hidden="true"><span /></span>
         </button>
       </section>
 
@@ -99,7 +104,6 @@ export default function EmployeeMobileShell({ user, logout }) {
   const [tab, setTab] = useState("clock");
   const [summaries, setSummaries] = useState({});
   const [confirmOut, setConfirmOut] = useState(false);
-  const { theme, toggleTheme } = useTheme();
 
   function onAuthError() {
     alert("Session expired. Please login again.");
@@ -138,11 +142,11 @@ export default function EmployeeMobileShell({ user, logout }) {
       return [
         { label: "Role", value: roleLabel },
         { label: "Employee ID", value: user?.employeeId ?? "—" },
-        { label: "Theme", value: theme === "dark" ? "Dark" : "Light" },
+        { label: "Language", value: "English" },
       ];
     }
     return summaries[tab] || [];
-  }, [roleLabel, summaries, tab, theme, user?.employeeId]);
+  }, [roleLabel, summaries, tab, user?.employeeId]);
 
   const dateLabel = useMemo(
     () => new Intl.DateTimeFormat("en-SG", { weekday: "short", day: "2-digit", month: "short" }).format(new Date()),
@@ -173,14 +177,6 @@ export default function EmployeeMobileShell({ user, logout }) {
               </div>
 
               <div className="we-mobile-actions">
-                <button
-                  type="button"
-                  className="we-mobile-iconBtn"
-                  onClick={toggleTheme}
-                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                >
-                  <Icon name={theme === "dark" ? "sun" : "moon"} />
-                </button>
                 <button
                   type="button"
                   className="we-mobile-avatar"
@@ -229,8 +225,6 @@ export default function EmployeeMobileShell({ user, logout }) {
             {tab === "settings" && (
               <ProfilePanel
                 user={user}
-                theme={theme}
-                onToggleTheme={toggleTheme}
                 onSignOut={() => setConfirmOut(true)}
               />
             )}
