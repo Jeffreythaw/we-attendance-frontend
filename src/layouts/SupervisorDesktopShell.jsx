@@ -56,7 +56,7 @@ export default function SupervisorDesktopShell({ user, logout }) {
         <div className="we-admin-content">
           {tab === "clock" && <ClockScreen onAuthError={onAuthError} user={user} />}
           {tab === "history" && <HistoryScreen onAuthError={onAuthError} />}
-          {tab === "settings" && <SettingsScreen user={user} onLogout={logout} isAdmin={false} />}
+          {tab === "settings" && <SettingsScreen user={user} onLogout={logout} />}
         </div>
       </div>
     </div>
