@@ -3,37 +3,40 @@ import { ThemeContext } from "./context";
 
 const STORAGE_KEY = "we-theme";
 
-/**
- * v1 ships light mode only (WE_Attendance_Policies §7).
- * Dark class is forced off; toggle is a no-op kept for call-site compatibility.
- */
 function detectInitialTheme() {
-  return "light";
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
+    return prefersDark ? "dark" : "light";
+  } catch {
+    return "light";
+  }
 }
 
 export default function ThemeProvider({ children }) {
-  const [theme] = useState(detectInitialTheme);
+  const [theme, setTheme] = useState(detectInitialTheme);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, "light");
+      localStorage.setItem(STORAGE_KEY, theme);
     } catch {
       // ignore storage issues
     }
 
     const root = document.documentElement;
-    root.dataset.theme = "light";
+    root.dataset.theme = theme;
     root.classList.remove("theme-light", "theme-dark");
-    root.classList.add("theme-light");
+    root.classList.add(`theme-${theme}`);
   }, [theme]);
 
   const value = useMemo(
     () => ({
-      theme: "light",
-      setTheme: () => {},
-      toggleTheme: () => {},
+      theme,
+      setTheme,
+      toggleTheme: () => setTheme((t) => (t === "dark" ? "light" : "dark")),
     }),
-    []
+    [theme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

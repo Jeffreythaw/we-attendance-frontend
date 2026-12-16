@@ -7,7 +7,26 @@ import AppBackground from "./AppBackground";
 import { Tabs } from "../components/Tabs";
 import { Icon } from "../components/Icon";
 import weLogo from "../assets/welogo.png";
+import { useTheme } from "../theme/context";
 import "./EmployeeMobileShell.css";
+
+const SG_TZ = "Asia/Singapore";
+
+function singaporeHour(date = new Date()) {
+  const hourText = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SG_TZ,
+    hour: "numeric",
+    hour12: false,
+  }).format(date);
+  return Number(hourText);
+}
+
+function greetingForNow(date = new Date()) {
+  const hour = singaporeHour(date);
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 const TAB_COPY = {
   clock: { title: (name) => `Welcome, ${name}`, description: "Check in when you start and check out before you leave." },
@@ -102,6 +121,7 @@ function ProfilePanel({ user, onSignOut }) {
 
 export default function EmployeeMobileShell({ user, logout }) {
   const [tab, setTab] = useState("clock");
+  const { theme, toggleTheme } = useTheme();
   const [summaries, setSummaries] = useState({});
   const [confirmOut, setConfirmOut] = useState(false);
 
@@ -149,15 +169,16 @@ export default function EmployeeMobileShell({ user, logout }) {
   }, [roleLabel, summaries, tab, user?.employeeId]);
 
   const dateLabel = useMemo(
-    () => new Intl.DateTimeFormat("en-SG", { weekday: "short", day: "2-digit", month: "short" }).format(new Date()),
+    () =>
+      new Intl.DateTimeFormat("en-SG", {
+        timeZone: SG_TZ,
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+      }).format(new Date()),
     [],
   );
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
-  }, []);
+  const greeting = useMemo(() => greetingForNow(), []);
 
   return (
     <div className="we-mobile-stage">
@@ -177,6 +198,14 @@ export default function EmployeeMobileShell({ user, logout }) {
               </div>
 
               <div className="we-mobile-actions">
+                <button
+                  type="button"
+                  className="we-mobile-themeSwitch"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                >
+                  {theme === "dark" ? "☀️" : "🌙"}
+                </button>
                 <button
                   type="button"
                   className="we-mobile-avatar"
