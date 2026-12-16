@@ -26,7 +26,7 @@
   /* bottom space for nav + safe area */
   padding-bottom: calc(92px + var(--safe-bottom));
 
-  color: #e5e7eb;
+  color: var(--color-text);
 
   /* ✅ prevents parent flex-center effects */
   display: block;
@@ -35,48 +35,36 @@
 
 /* Theme modifiers (set on root): .we-clock-root.is-day / .is-night */
 .we-clock-root{
-  --bg-base: #0b1220;
-  --glass: rgba(255,255,255,.08);
-  --glass-b: rgba(255,255,255,.16);
-  --ink: #ffffff;
-  --muted: rgba(226,232,240,.75);
-  --muted2: rgba(226,232,240,.55);
-  --line: rgba(255,255,255,.12);
+  --bg-base: var(--color-bg-alt);
+  --glass: var(--color-surface);
+  --glass-b: var(--color-border);
+  --ink: var(--color-text);
+  --muted: var(--color-text-muted);
+  --muted2: var(--color-text-muted);
+  --line: var(--color-border);
 
-  --blob-1: radial-gradient(circle at 30% 30%, #7c3aed, transparent 55%);
-  --blob-2: radial-gradient(circle at 30% 30%, #22c55e, transparent 55%);
-  --blob-3: radial-gradient(circle at 30% 30%, #06b6d4, transparent 55%);
+  --blob-1: var(--we-blob-1);
+  --blob-2: var(--we-blob-2);
+  --blob-3: var(--we-blob-3);
 
-  --accent: linear-gradient(135deg, rgba(99,102,241,1), rgba(236,72,153,1));
-  --danger: linear-gradient(135deg, rgba(244,63,94,1), rgba(236,72,153,1));
+  --accent: var(--we-primary-grad);
+  --danger: linear-gradient(135deg, var(--color-danger), color-mix(in srgb, var(--color-danger) 70%, #7a1814));
 }
 
-html.theme-light .we-clock-root {
-  --bg-base: #eef3fb;
-  --glass: rgba(255,255,255,.72);
-  --glass-b: rgba(27,52,93,.2);
-  --ink: #1a2d4a;
-  --muted: rgba(47,69,101,.82);
-  --muted2: rgba(47,69,101,.72);
-  --line: rgba(27,52,93,.18);
-  --blob-1: radial-gradient(circle at 30% 30%, #a8bbd9, transparent 58%);
-  --blob-2: radial-gradient(circle at 30% 30%, #9bb4d4, transparent 55%);
-  --blob-3: radial-gradient(circle at 30% 30%, #c5d4e8, transparent 58%);
-  --accent: linear-gradient(135deg, rgba(79,125,255,.9), rgba(102,162,255,.9));
-}
-
-.we-clock-root.is-day{
-  --bg-base: #081324;
-  --blob-1: radial-gradient(circle at 30% 30%, #60a5fa, transparent 58%);
-  --blob-2: radial-gradient(circle at 30% 30%, #f59e0b, transparent 55%);
-  --blob-3: radial-gradient(circle at 30% 30%, #22c55e, transparent 58%);
-}
-
-.we-clock-root.is-night{
-  --bg-base: #070b18;
-  --blob-1: radial-gradient(circle at 30% 30%, #7c3aed, transparent 58%);
-  --blob-2: radial-gradient(circle at 30% 30%, #06b6d4, transparent 58%);
-  --blob-3: radial-gradient(circle at 30% 30%, #0ea5e9, transparent 62%);
+html.theme-light .we-clock-root,
+.we-clock-root.is-day,
+.we-clock-root.is-night {
+  --bg-base: var(--color-bg-alt);
+  --glass: var(--color-surface);
+  --glass-b: var(--color-border);
+  --ink: var(--color-text);
+  --muted: var(--color-text-muted);
+  --muted2: var(--color-text-muted);
+  --line: var(--color-border);
+  --blob-1: var(--we-blob-1);
+  --blob-2: var(--we-blob-2);
+  --blob-3: var(--we-blob-3);
+  --accent: var(--we-primary-grad);
 }
 
 /* ================================
@@ -1227,10 +1215,9 @@ html.theme-light .we-clock-featureChip .ic{
   background: color-mix(in srgb, var(--muted) 14%, transparent);
 }
 .we-clock-status .dot{ width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.we-clock-status.is-in{ background: rgba(22,163,74,.14); color: #15803d; }
-.we-clock-status.is-in .dot{ background: #16a34a; box-shadow: 0 0 0 4px rgba(22,163,74,.18); animation: weClockPulse 1.8s ease-in-out infinite; }
-html.theme-dark .we-clock-status.is-in{ color: #4ade80; }
-@keyframes weClockPulse{ 50%{ box-shadow: 0 0 0 7px rgba(22,163,74,0); } }
+.we-clock-status.is-in{ background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface)); color: var(--color-success); }
+.we-clock-status.is-in .dot{ background: var(--color-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 18%, transparent); animation: weClockPulse 1.8s ease-in-out infinite; }
+@keyframes weClockPulse{ 50%{ box-shadow: 0 0 0 7px color-mix(in srgb, var(--color-success) 0%, transparent); } }
 .we-clock-date{ font-size: 13px; font-weight: 700; color: var(--muted); }
 .we-clock-time{
   font-size: clamp(40px, 12vw, 56px); line-height: 1; font-weight: 900;
@@ -1244,16 +1231,30 @@ html.theme-dark .we-clock-status.is-in{ color: #4ade80; }
 .we-clock-req{ margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: rgba(220,38,38,.12); color: #dc2626; }
 .we-clock-field .we-icon{ display: inline-flex; color: var(--muted); }
 .we-clock-cta{
-  min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  font-size: 17px; border-radius: 16px;
+  width: 100%;
+  min-height: var(--clock-button-height, 56px);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 17px; border-radius: var(--radius-button, 8px);
+}
+.we-clock-offlineBanner{
+  display: grid;
+  gap: 6px;
+}
+.we-clock-offlineMeta{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 .we-clock-secondary{ display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .we-clock-linkBtn{
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px;
   border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: 14px; font-weight: 800; color: #2466e8;
+  font: inherit; font-size: 14px; font-weight: 800; color: var(--color-accent);
+  min-height: var(--touch-min, 44px);
 }
-html.theme-dark .we-clock-linkBtn{ color: #7cb0ff; }
 .we-clock-linkBtn:disabled{ opacity: .5; cursor: not-allowed; }
 .we-clock-notice{
   padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700;

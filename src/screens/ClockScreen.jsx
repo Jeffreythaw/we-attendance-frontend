@@ -5,10 +5,22 @@ import { attendanceApi } from "../api/attendance";
 import { schedulesApi } from "../api/schedules";
 import { getCurrentLocationDetails } from "../utils/location";
 import { fmtDateTime, parseApiDate } from "../utils/datetime";
+import {
+  enqueueOfflineClock,
+  isNetworkFailure,
+  isOnline,
+  listOfflineClockQueue,
+  removeOfflineClockItem,
+  updateOfflineClockItem,
+} from "../utils/offlineClockQueue";
 import WELogo from "../assets/welogo.png";
 import { Icon } from "../components/Icon";
 import ScheduleCalendarTab from "./ScheduleCalendarTab";
 import "./ClockScreen.css";
+
+const OFFLINE_SYNC_MSG = "Saved on phone — will sync when online";
+const LOCATION_HINT =
+  "Used to record which site you clocked at. Clock still works if you say no.";
 
 const SG_TZ = "Asia/Singapore";
 
@@ -104,6 +116,10 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
   const [success, setSuccess] = useState("");
   const [todaySchedules, setTodaySchedules] = useState([]);
   const [currentGps, setCurrentGps] = useState(null);
+  const [locationCaption, setLocationCaption] = useState("Finding your location…");
+  const [offlineQueue, setOfflineQueue] = useState(() => listOfflineClockQueue());
+  const [offlineBanner, setOfflineBanner] = useState("");
+  const [syncingQueue, setSyncingQueue] = useState(false);
 
   // OT
   const [otProjectName, setOtProjectName] = useState("");
@@ -210,9 +226,10 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
     return (otProjectName || "").trim().length > 0;
   }, [otRequired, otProjectName]);
 
-  // ✅ Location permission warning
+  // Location is informational only — never blocks clock (WE_Attendance_Policies §3)
   const [geoPerm, setGeoPerm] = useState("unknown"); // unknown | granted | prompt | denied
   const [geoWarn, setGeoWarn] = useState("");
+  const [locationFlagged, setLocationFlagged] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -244,6 +261,26 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
   const showLocationWarning =
     geoPerm === "denied" || geoPerm === "prompt" || Boolean(geoWarn);
 
+  function applyLocationCaption(locResult) {
+    if (locResult?.ok && locResult.location) {
+      const site =
+        locResult.location.siteName ||
+        locResult.location.locationName ||
+        locResult.location.label;
+      if (site) {
+        setLocationCaption(String(site));
+        return;
+      }
+      const acc =
+        typeof locResult.location.accuracyMeters === "number"
+          ? ` · ±${Math.round(locResult.location.accuracyMeters)}m`
+          : "";
+      setLocationCaption(`Location recorded${acc}`);
+      return;
+    }
+    setLocationCaption("Location not recorded");
+  }
+
   async function refreshCurrentGps({ silent = true } = {}) {
     if (!silent) setGeoWarn("");
     try {
@@ -254,12 +291,105 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       });
       if (loc?.ok && loc.location) {
         setCurrentGps(loc.location);
-        return;
+        setGeoPerm("granted");
+        applyLocationCaption(loc);
+        return loc;
       }
+      setCurrentGps(null);
       if (loc?.code === "DENIED") setGeoPerm("denied");
-      if (!silent && loc?.message) setGeoWarn(loc.message);
+      applyLocationCaption(loc);
+      if (!silent && loc?.code === "DENIED") {
+        setGeoWarn(LOCATION_HINT);
+      } else if (!silent && loc?.message) {
+        setGeoWarn(loc.message);
+      }
+      return loc;
     } catch {
-      if (!silent) setGeoWarn("Unable to capture current GPS.");
+      setCurrentGps(null);
+      setLocationCaption("Location not recorded");
+      if (!silent) setGeoWarn(LOCATION_HINT);
+      return { ok: false, location: null, code: "FAILED", message: LOCATION_HINT };
+    }
+  }
+
+  async function captureLocationForClock() {
+    const loc = await getCurrentLocationDetails({
+      timeout: 6000,
+      maximumAge: 30_000,
+      enableHighAccuracy: true,
+    });
+    if (loc?.ok && loc.location) {
+      setCurrentGps(loc.location);
+      setGeoPerm("granted");
+      applyLocationCaption(loc);
+      if (loc.location.flaggedForReview || loc.location.locationFlagged) {
+        setLocationFlagged(true);
+      }
+      return loc.location;
+    }
+    setCurrentGps(null);
+    if (loc?.code === "DENIED") setGeoPerm("denied");
+    applyLocationCaption(loc);
+    setGeoWarn(LOCATION_HINT);
+    setLocationFlagged(false);
+    return null;
+  }
+
+  async function syncOfflineQueue() {
+    const pending = listOfflineClockQueue().filter((q) => q.status === "pending" || q.status === "failed");
+    if (!pending.length || !isOnline()) return;
+    setSyncingQueue(true);
+    try {
+      const ordered = [...pending].sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+      for (const item of ordered) {
+        try {
+          if (item.type === "checkIn") {
+            await attendanceApi.checkIn(item.note || "", item.location ?? null);
+          } else if (item.type === "checkOut") {
+            await attendanceApi.checkOut(
+              item.location ?? null,
+              item.otProjectName || "",
+              Boolean(item.forceNoOt)
+            );
+          }
+          setOfflineQueue(removeOfflineClockItem(item.id));
+        } catch (e) {
+          const status = Number(e?.status);
+          const msg = String(e?.message || "").toLowerCase();
+          // Conflict / server already has a later punch — never overwrite from stale queue
+          if (
+            status === 409 ||
+            msg.includes("already checked in") ||
+            msg.includes("no open check-in") ||
+            msg.includes("conflict")
+          ) {
+            setOfflineQueue(
+              updateOfflineClockItem(item.id, {
+                status: "needs_review",
+                reviewReason: e?.message || "Server already has a later clock for this day",
+              })
+            );
+            continue;
+          }
+          if (isNetworkFailure(e)) {
+            setOfflineQueue(updateOfflineClockItem(item.id, { status: "pending" }));
+            break;
+          }
+          setOfflineQueue(
+            updateOfflineClockItem(item.id, {
+              status: "failed",
+              reviewReason: e?.message || "Sync failed",
+            })
+          );
+        }
+      }
+      setOfflineBanner("");
+      await refresh();
+    } finally {
+      setSyncingQueue(false);
+      setOfflineQueue(listOfflineClockQueue());
     }
   }
 
@@ -318,6 +448,7 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
   useEffect(() => {
     refresh();
     refreshCurrentGps({ silent: false });
+    syncOfflineQueue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -326,24 +457,40 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       refreshCurrentGps({ silent: true });
     }, 60_000);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    function onOnline() {
+      syncOfflineQueue();
+    }
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function checkIn() {
     setBusy(true);
     setErr("");
     setSuccess("");
-    setGeoWarn("");
+    setOfflineBanner("");
 
     try {
-      const loc = await getCurrentLocationDetails();
-      if (!loc.ok || !loc.location) {
-        if (loc.code === "DENIED") setGeoPerm("denied");
-        setGeoWarn(loc.message || "Location is off — please enable it for accurate check-in.");
-        setErr("Location is required for check-in. Please enable location and retry.");
+      // GPS never blocks clock — punch proceeds with null location if needed
+      const location = await captureLocationForClock();
+
+      if (!isOnline()) {
+        setOfflineQueue(
+          enqueueOfflineClock({
+            type: "checkIn",
+            note,
+            location,
+          })
+        );
+        setOfflineBanner(OFFLINE_SYNC_MSG);
+        setNote("");
         return;
       }
-      setGeoPerm("granted");
-      const location = loc.location;
 
       await attendanceApi.checkIn(note, location);
 
@@ -364,6 +511,19 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
         setErr("You are already checked in. Your open session is shown below - you can check out now.");
         return;
       }
+      if (isNetworkFailure(e)) {
+        const location = currentGps && hasLatLng(currentGps.latitude, currentGps.longitude) ? currentGps : null;
+        setOfflineQueue(
+          enqueueOfflineClock({
+            type: "checkIn",
+            note,
+            location,
+          })
+        );
+        setOfflineBanner(OFFLINE_SYNC_MSG);
+        setNote("");
+        return;
+      }
       setErr(msg);
     } finally {
       setBusy(false);
@@ -374,21 +534,9 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
     setBusy(true);
     setErr("");
     setSuccess("");
-    setGeoWarn("");
+    setOfflineBanner("");
 
     try {
-      const loc = await getCurrentLocationDetails();
-      if (!loc.ok || !loc.location) {
-        if (loc.code === "DENIED") setGeoPerm("denied");
-        setGeoWarn(
-          loc.message || "Location is off — please enable it for accurate check-out."
-        );
-        setErr("Location is required for check-out. Please enable location and retry.");
-        return;
-      }
-      setGeoPerm("granted");
-      const location = loc.location;
-
       const project = (otProjectName || "").trim();
       const noOt = forceNoOt === true;
 
@@ -396,6 +544,22 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       if (!noOt && otRequired && !project) {
         setErr("OT detected. Please enter OT Project name before checkout.");
         setShowOtManual(true);
+        return;
+      }
+
+      // GPS never blocks clock — punch proceeds with null location if needed
+      const location = await captureLocationForClock();
+
+      if (!isOnline()) {
+        setOfflineQueue(
+          enqueueOfflineClock({
+            type: "checkOut",
+            location,
+            otProjectName: project,
+            forceNoOt: noOt,
+          })
+        );
+        setOfflineBanner(OFFLINE_SYNC_MSG);
         return;
       }
 
@@ -431,6 +595,22 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       if (String(msg).toLowerCase().includes("ot detected")) {
         setErr("OT detected. Please enter OT Project name before checkout.");
         setShowOtManual(true);
+        return;
+      }
+
+      if (isNetworkFailure(e)) {
+        const project = (otProjectName || "").trim();
+        const noOt = forceNoOt === true;
+        const location = currentGps && hasLatLng(currentGps.latitude, currentGps.longitude) ? currentGps : null;
+        setOfflineQueue(
+          enqueueOfflineClock({
+            type: "checkOut",
+            location,
+            otProjectName: project,
+            forceNoOt: noOt,
+          })
+        );
+        setOfflineBanner(OFFLINE_SYNC_MSG);
         return;
       }
 
@@ -538,24 +718,71 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
     ]);
   }, [onSummary, firstInToday, workedTodayMinutes, todaySchedules.length]);
 
-  const gpsLabel = hasCurrentGps
-    ? `GPS ready${typeof currentGps?.accuracyMeters === "number" ? ` · ±${Math.round(currentGps.accuracyMeters)}m` : ""}`
-    : geoPerm === "denied"
-      ? "Location blocked"
-      : "Finding your location…";
+  const gpsLabel = locationCaption || (hasCurrentGps ? "Location recorded" : "Location not recorded");
+  const needsReviewItems = offlineQueue.filter((q) => q.status === "needs_review");
+  const pendingQueueItems = offlineQueue.filter((q) => q.status === "pending" || q.status === "failed");
 
   const clockPanel = (
     <>
-      {showLocationWarning ? (
-        <div className="we-clock-warn" role="alert">
+      {offlineBanner || pendingQueueItems.length > 0 ? (
+        <div className="we-clock-offlineBanner" role="status">
+          <div>{offlineBanner || OFFLINE_SYNC_MSG}</div>
+          {pendingQueueItems.length > 0 ? (
+            <div className="we-clock-offlineMeta">
+              {pendingQueueItems.length} pending on this phone
+              <button
+                type="button"
+                className="we-clock-linkBtn"
+                onClick={() => syncOfflineQueue()}
+                disabled={busy || syncingQueue}
+              >
+                {syncingQueue ? "Syncing…" : "Retry sync"}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {needsReviewItems.map((item) => (
+        <div key={item.id} className="we-clock-warn" role="alert">
           <div className="ic"><Icon name="alert" size={18} /></div>
           <div className="txt">
-            <div>Location access needs attention.</div>
+            <div>Needs review</div>
             <div className="hint">
-              {geoPerm === "denied"
-                ? "Permission denied — turn on location in browser settings."
-                : geoWarn || "Enable location for accurate clock in/out and map links."}
+              {item.reviewReason || "Server already has a later clock for this day. Request a correction instead of overwriting."}
             </div>
+            <button
+              type="button"
+              className="we-clock-linkBtn"
+              onClick={() => {
+                setOfflineQueue(removeOfflineClockItem(item.id));
+                setSuccess("Open Logs to request a correction for that day.");
+              }}
+            >
+              Request correction
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {showLocationWarning ? (
+        <div className="we-clock-warn" role="status">
+          <div className="ic"><Icon name="alert" size={18} /></div>
+          <div className="txt">
+            <div>Location optional</div>
+            <div className="hint">
+              {geoWarn || LOCATION_HINT}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {locationFlagged ? (
+        <div className="we-clock-warn" role="status">
+          <div className="ic"><Icon name="alert" size={18} /></div>
+          <div className="txt">
+            <div>Location flagged for review</div>
+            <div className="hint">Your punch was still saved.</div>
           </div>
         </div>
       ) : null}
@@ -705,7 +932,7 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
               View map
             </a>
           ) : null}
-          <button type="button" className="we-clock-refresh" onClick={refresh} disabled={busy} aria-label="Refresh status">
+          <button type="button" className="we-clock-refresh" onClick={() => { refresh(); refreshCurrentGps({ silent: false }); }} disabled={busy} aria-label="Refresh status">
             <Icon name="refresh" size={16} />
           </button>
         </div>
