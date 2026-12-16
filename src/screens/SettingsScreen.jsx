@@ -1,7 +1,9 @@
 // src/screens/SettingsScreen.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { leaveApi } from "../api/leave";
+import { attendanceApi } from "../api/attendance";
 import { apiFetch } from "../api/client";
+import { fmtDateTime } from "../utils/datetime";
 
 const REQUIRED_ATTACH_CODES = new Set(["MC", "HL", "CCL", "ML", "PL"]);
 const MAX_LEAVE_ATTACHMENT_BYTES = 2_000_000;
@@ -15,9 +17,13 @@ export function SettingsScreen({
   embedded = false,
   onSummary,
 }) {
-  const isAdmin = String(user?.role || "").toLowerCase() === "admin";
+  const role = String(user?.role || "").toLowerCase();
+  const isAdmin = role === "admin";
+  const isSupervisor = role === "supervisor";
+  // Backend: Admin,Supervisor can approve/reject leave and corrections
+  const canReview = isAdmin || isSupervisor;
   const defaultTab =
-    initialTab || (isAdmin ? (showAccountTab ? "account" : "leave") : "leave");
+    initialTab || (canReview ? (showAccountTab ? "account" : "leave") : "leave");
   const [settingsTab, setSettingsTab] = useState(defaultTab);
 
   const [types, setTypes] = useState([]);
@@ -32,26 +38,33 @@ export function SettingsScreen({
   const [reason, setReason] = useState("");
   const [file, setFile] = useState(null);
 
-  // admin approvals
+  // admin/supervisor approvals
   const [lrBusy, setLrBusy] = useState(false);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [lrStatus, setLrStatus] = useState("Pending");
   const [rejectReason, setRejectReason] = useState("");
   const [rejectingId, setRejectingId] = useState(null);
 
+  const [corrBusy, setCorrBusy] = useState(false);
+  const [corrections, setCorrections] = useState([]);
+  const [corrRejectReason, setCorrRejectReason] = useState("");
+  const [corrRejectingId, setCorrRejectingId] = useState(null);
+  const [corrErr, setCorrErr] = useState("");
+
   useEffect(() => {
     if (initialTab) {
       setSettingsTab(initialTab);
       return;
     }
-    setSettingsTab(isAdmin ? (showAccountTab ? "account" : "leave") : "leave");
-  }, [initialTab, isAdmin, showAccountTab]);
+    setSettingsTab(canReview ? (showAccountTab ? "account" : "leave") : "leave");
+  }, [initialTab, canReview, showAccountTab]);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        if (isAdmin) {
+        if (canReview) {
+          // Reviewers use approvals lists, not personal apply form
           setTypes([]);
           setMyLeaves([]);
           return;
@@ -67,7 +80,7 @@ export function SettingsScreen({
     }
     load();
     return () => { active = false; };
-  }, [isAdmin]);
+  }, [canReview]);
 
   const selectedType = useMemo(
     () => types.find((t) => String(t.id) === String(leaveTypeId)) || null,
@@ -237,15 +250,70 @@ export function SettingsScreen({
     }
   }
 
+  async function loadPendingCorrections() {
+    setCorrErr("");
+    setCorrBusy(true);
+    try {
+      const data = await attendanceApi.pendingCorrections();
+      setCorrections(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setCorrErr(e?.message || "Failed to load correction requests");
+    } finally {
+      setCorrBusy(false);
+    }
+  }
+
+  async function approveCorrection(id) {
+    if (!id) return;
+    setCorrErr("");
+    setCorrBusy(true);
+    try {
+      await attendanceApi.approveCorrection(id);
+      await loadPendingCorrections();
+    } catch (e) {
+      setCorrErr(e?.message || "Failed to approve correction");
+    } finally {
+      setCorrBusy(false);
+    }
+  }
+
+  async function rejectCorrection(id) {
+    if (!id) return;
+    setCorrErr("");
+    if (!corrRejectReason.trim()) return setCorrErr("Please enter a rejection reason.");
+    setCorrBusy(true);
+    try {
+      await attendanceApi.rejectCorrection(id, corrRejectReason);
+      setCorrRejectReason("");
+      setCorrRejectingId(null);
+      await loadPendingCorrections();
+    } catch (e) {
+      setCorrErr(e?.message || "Failed to reject correction");
+    } finally {
+      setCorrBusy(false);
+    }
+  }
+
   useEffect(() => {
-    if (!onSummary || isAdmin) return;
+    if (!canReview) return undefined;
+    loadLeaveRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canReview, lrStatus]);
+
+  useEffect(() => {
+    if (!canReview) return undefined;
+    loadPendingCorrections();
+  }, [canReview]);
+
+  useEffect(() => {
+    if (!onSummary || canReview) return;
     const count = (st) => myLeaves.filter((r) => String(r?.status || "Pending") === st).length;
     onSummary([
       { label: "Pending", value: String(count("Pending")) },
       { label: "Approved", value: String(count("Approved")) },
       { label: "Requests", value: String(myLeaves.length) },
     ]);
-  }, [onSummary, isAdmin, myLeaves]);
+  }, [onSummary, canReview, myLeaves]);
 
   return (
     <div className={`we-s-root ${embedded ? "is-embedded" : ""}`}>
@@ -291,7 +359,7 @@ export function SettingsScreen({
               className={`we-s-tab ${settingsTab === "leave" ? "is-active" : ""}`}
               onClick={() => setSettingsTab("leave")}
             >
-              {isAdmin ? "Leave Approvals" : "Leave"}
+              {canReview ? "Approvals" : "Leave"}
             </button>
           ) : null}
         </div>
@@ -321,7 +389,7 @@ export function SettingsScreen({
         </div>
       ) : null}
 
-      {settingsTab === "leave" && !isAdmin ? (
+      {settingsTab === "leave" && !canReview ? (
         <div className="we-s-grid">
           <div className="we-glass-card">
             <div className="we-s-cardTitle">Apply Leave</div>
@@ -412,93 +480,169 @@ export function SettingsScreen({
         </div>
       ) : null}
 
-      {settingsTab === "leave" && isAdmin ? (
-        <div className="we-glass-card">
-          <div className="we-s-cardTitle">Leave Approvals</div>
-          <div className="we-s-cardSub">Review and approve employee leave requests</div>
+      {settingsTab === "leave" && canReview ? (
+        <div className="we-s-grid">
+          <div className="we-glass-card">
+            <div className="we-s-cardTitle">Leave Approvals</div>
+            <div className="we-s-cardSub">Admin and Supervisor can approve or reject leave (reject reason required)</div>
 
-          <div className="we-approve-head">
-            <select
-              className="we-select"
-              value={lrStatus}
-              onChange={(e) => setLrStatus(e.target.value)}
-              disabled={lrBusy}
-            >
-              <option value="Pending">Pending</option>
-              <option value="Approved">Approved</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Cancelled">Cancelled</option>
-              <option value="All">All</option>
-            </select>
+            <div className="we-approve-head">
+              <select
+                className="we-select"
+                value={lrStatus}
+                onChange={(e) => setLrStatus(e.target.value)}
+                disabled={lrBusy}
+              >
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Cancelled">Cancelled</option>
+                <option value="All">All</option>
+              </select>
 
-            <button className="we-btn-soft" onClick={loadLeaveRequests} disabled={lrBusy}>
-              {lrBusy ? "Loading…" : "Refresh"}
-            </button>
+              <button className="we-btn-soft" onClick={loadLeaveRequests} disabled={lrBusy}>
+                {lrBusy ? "Loading…" : "Refresh"}
+              </button>
+            </div>
+
+            {leaveErr ? <div className="we-s-error">{leaveErr}</div> : null}
+
+            {leaveRequests.length === 0 ? (
+              <div className="we-s-empty">No requests.</div>
+            ) : (
+              <div className="we-s-leaveList">
+                {leaveRequests.map((r) => {
+                  const empName = r?.employeeName || `Employee #${r?.employeeId ?? "?"}`;
+                  const lt = r?.leaveTypeCode
+                    ? `${r.leaveTypeCode} - ${r.leaveTypeName ?? ""}`.trim()
+                    : r?.leaveTypeName || `LeaveType #${r?.leaveTypeId ?? "?"}`;
+                  return (
+                    <div key={r.id} className="we-s-leaveItem">
+                      <div className="we-s-leaveTop">
+                        <div className="we-s-leaveType">{empName}</div>
+                        <span className="we-s-pill">{r.status || "Pending"}</span>
+                      </div>
+                      <div className="we-s-leaveMeta">{lt}</div>
+                      <div className="we-s-leaveMeta">{String(r.startDate)} → {String(r.endDate)} • {r.days} days</div>
+                      {r.reason ? <div className="we-s-leaveReason">Reason: {r.reason}</div> : null}
+                      {r.decisionReason ? <div className="we-s-leaveReason">Decision: {r.decisionReason}</div> : null}
+
+                      <div className="we-s-leaveActions">
+                        {r.hasAttachment ? (
+                          <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests, r.attachmentFileName || r.AttachmentFileName)}>
+                            Download attachment
+                          </button>
+                        ) : null}
+
+                        {String(r.status || "Pending") === "Pending" ? (
+                          <>
+                            <button className="we-s-btn" onClick={() => approveLeave(r.id)} disabled={lrBusy}>
+                              Approve
+                            </button>
+                            <button className="we-s-btn danger" onClick={() => setRejectingId(rejectingId === r.id ? null : r.id)} disabled={lrBusy}>
+                              Reject
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+
+                      {rejectingId === r.id ? (
+                        <div className="we-rejectBox">
+                          <div className="we-input">
+                            <span className="we-icon" aria-hidden="true">✍️</span>
+                            <input
+                              value={rejectReason}
+                              onChange={(e) => setRejectReason(e.target.value)}
+                              placeholder="Rejection reason (required)"
+                              maxLength="500"
+                              disabled={lrBusy}
+                            />
+                          </div>
+                          <button className="we-btn danger" onClick={() => rejectLeave(r.id)} disabled={lrBusy}>
+                            Confirm Reject
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {leaveErr ? <div className="we-s-error">{leaveErr}</div> : null}
+          <div className="we-glass-card">
+            <div className="we-s-cardTitle">Correction Approvals</div>
+            <div className="we-s-cardSub">Pending and Needs review attendance corrections</div>
 
-          {leaveRequests.length === 0 ? (
-            <div className="we-s-empty">No requests.</div>
-          ) : (
-            <div className="we-s-leaveList">
-              {leaveRequests.map((r) => {
-                const empName = r?.employeeName || `Employee #${r?.employeeId ?? "?"}`;
-                const lt = r?.leaveTypeCode
-                  ? `${r.leaveTypeCode} - ${r.leaveTypeName ?? ""}`.trim()
-                  : r?.leaveTypeName || `LeaveType #${r?.leaveTypeId ?? "?"}`;
-                return (
-                  <div key={r.id} className="we-s-leaveItem">
-                    <div className="we-s-leaveTop">
-                      <div className="we-s-leaveType">{empName}</div>
-                      <span className="we-s-pill">{r.status || "Pending"}</span>
-                    </div>
-                    <div className="we-s-leaveMeta">{lt}</div>
-                    <div className="we-s-leaveMeta">{String(r.startDate)} → {String(r.endDate)} • {r.days} days</div>
-                    {r.reason ? <div className="we-s-leaveReason">Reason: {r.reason}</div> : null}
-                    {r.decisionReason ? <div className="we-s-leaveReason">Decision: {r.decisionReason}</div> : null}
+            <div className="we-approve-head">
+              <button className="we-btn-soft" onClick={loadPendingCorrections} disabled={corrBusy}>
+                {corrBusy ? "Loading…" : "Refresh"}
+              </button>
+            </div>
 
-                    <div className="we-s-leaveActions">
-                      {r.hasAttachment ? (
-                        <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests, r.attachmentFileName || r.AttachmentFileName)}>
-                          Download attachment
+            {corrErr ? <div className="we-s-error">{corrErr}</div> : null}
+
+            {corrections.length === 0 ? (
+              <div className="we-s-empty">No pending corrections.</div>
+            ) : (
+              <div className="we-s-leaveList">
+                {corrections.map((c) => {
+                  const id = c.id ?? c.Id;
+                  const empName = c.employeeName || c.EmployeeName || `Employee #${c.employeeId ?? c.EmployeeId ?? "?"}`;
+                  const workDate = c.workDate || c.WorkDate || "—";
+                  const status = c.status || c.Status || "Pending";
+                  const reason = c.reason || c.Reason || "";
+                  const source = c.source || c.Source || "";
+                  return (
+                    <div key={id} className="we-s-leaveItem">
+                      <div className="we-s-leaveTop">
+                        <div className="we-s-leaveType">{empName}</div>
+                        <span className="we-s-pill">{status}</span>
+                      </div>
+                      <div className="we-s-leaveMeta">Work date: {workDate}{source ? ` • ${source}` : ""}</div>
+                      <div className="we-s-leaveMeta">
+                        Proposed in: {fmtDateTime(c.requestedCheckInAt || c.RequestedCheckInAt) || "—"}
+                        {" · "}
+                        out: {fmtDateTime(c.requestedCheckOutAt || c.RequestedCheckOutAt) || "—"}
+                      </div>
+                      {reason ? <div className="we-s-leaveReason">Reason: {reason}</div> : null}
+
+                      <div className="we-s-leaveActions">
+                        <button className="we-s-btn" onClick={() => approveCorrection(id)} disabled={corrBusy}>
+                          Approve
                         </button>
-                      ) : null}
-
-                      {String(r.status || "Pending") === "Pending" ? (
-                        <>
-                          <button className="we-s-btn" onClick={() => approveLeave(r.id)} disabled={lrBusy}>
-                            Approve
-                          </button>
-                          <button className="we-s-btn danger" onClick={() => setRejectingId(rejectingId === r.id ? null : r.id)} disabled={lrBusy}>
-                            Reject
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-
-                    {rejectingId === r.id ? (
-                      <div className="we-rejectBox">
-                        <div className="we-input">
-                          <span className="we-icon" aria-hidden="true">✍️</span>
-                          <input
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                            placeholder="Rejection reason (required)"
-                            maxLength="500"
-                            disabled={lrBusy}
-                          />
-                        </div>
-                        <button className="we-btn danger" onClick={() => rejectLeave(r.id)} disabled={lrBusy}>
-                          Confirm Reject
+                        <button
+                          className="we-s-btn danger"
+                          onClick={() => setCorrRejectingId(corrRejectingId === id ? null : id)}
+                          disabled={corrBusy}
+                        >
+                          Reject
                         </button>
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+
+                      {corrRejectingId === id ? (
+                        <div className="we-rejectBox">
+                          <div className="we-input">
+                            <span className="we-icon" aria-hidden="true">✍️</span>
+                            <input
+                              value={corrRejectReason}
+                              onChange={(e) => setCorrRejectReason(e.target.value)}
+                              placeholder="Rejection reason (required)"
+                              maxLength="500"
+                              disabled={corrBusy}
+                            />
+                          </div>
+                          <button className="we-btn danger" onClick={() => rejectCorrection(id)} disabled={corrBusy}>
+                            Confirm Reject
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
 

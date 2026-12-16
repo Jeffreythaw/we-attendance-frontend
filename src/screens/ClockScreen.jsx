@@ -10,7 +10,9 @@ import {
   isNetworkFailure,
   isOnline,
   listOfflineClockQueue,
+  newClientPunchId,
   removeOfflineClockItem,
+  toSyncPunch,
   updateOfflineClockItem,
 } from "../utils/offlineClockQueue";
 import WELogo from "../assets/welogo.png";
@@ -261,21 +263,46 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
   const showLocationWarning =
     geoPerm === "denied" || geoPerm === "prompt" || Boolean(geoWarn);
 
-  function applyLocationCaption(locResult) {
+  function pickSiteLabel(...sources) {
+    for (const src of sources) {
+      if (!src) continue;
+      const label =
+        src.siteName ||
+        src.SiteName ||
+        src.locationName ||
+        src.LocationName ||
+        src.areaName ||
+        src.AreaName ||
+        src.label ||
+        src.Label ||
+        src.workLocation ||
+        src.WorkLocation;
+      if (label && String(label).trim()) return String(label).trim();
+    }
+    return "";
+  }
+
+  function applyLocationCaption(locResult, extras = {}) {
+    const apiLabel = pickSiteLabel(
+      extras.log,
+      extras.location,
+      locResult?.location,
+      extras.schedule
+    );
+    if (apiLabel) {
+      setLocationCaption(apiLabel);
+      return;
+    }
     if (locResult?.ok && locResult.location) {
-      const site =
-        locResult.location.siteName ||
-        locResult.location.locationName ||
-        locResult.location.label;
-      if (site) {
-        setLocationCaption(String(site));
-        return;
-      }
       const acc =
         typeof locResult.location.accuracyMeters === "number"
           ? ` · ±${Math.round(locResult.location.accuracyMeters)}m`
           : "";
       setLocationCaption(`Location recorded${acc}`);
+      return;
+    }
+    if (extras.scheduleLabel) {
+      setLocationCaption(extras.scheduleLabel);
       return;
     }
     setLocationCaption("Location not recorded");
@@ -341,51 +368,82 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
     setSyncingQueue(true);
     try {
       const ordered = [...pending].sort(
-        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        (a, b) => new Date(a.createdAt || a.capturedAt).getTime() - new Date(b.createdAt || b.capturedAt).getTime()
       );
-      for (const item of ordered) {
-        try {
-          if (item.type === "checkIn") {
-            await attendanceApi.checkIn(item.note || "", item.location ?? null);
-          } else if (item.type === "checkOut") {
-            await attendanceApi.checkOut(
-              item.location ?? null,
-              item.otProjectName || "",
-              Boolean(item.forceNoOt)
-            );
-          }
-          setOfflineQueue(removeOfflineClockItem(item.id));
-        } catch (e) {
-          const status = Number(e?.status);
-          const msg = String(e?.message || "").toLowerCase();
-          // Conflict / server already has a later punch — never overwrite from stale queue
-          if (
-            status === 409 ||
-            msg.includes("already checked in") ||
-            msg.includes("no open check-in") ||
-            msg.includes("conflict")
-          ) {
-            setOfflineQueue(
-              updateOfflineClockItem(item.id, {
-                status: "needs_review",
-                reviewReason: e?.message || "Server already has a later clock for this day",
-              })
-            );
-            continue;
-          }
-          if (isNetworkFailure(e)) {
-            setOfflineQueue(updateOfflineClockItem(item.id, { status: "pending" }));
-            break;
-          }
+      const punches = ordered.map(toSyncPunch);
+      let results = [];
+      try {
+        const res = await attendanceApi.sync(punches);
+        results = Array.isArray(res?.results) ? res.results : Array.isArray(res) ? res : [];
+      } catch (e) {
+        if (isNetworkFailure(e)) {
+          // Keep pending — never silent drop
+          return;
+        }
+        // Fall back: mark all failed with message
+        for (const item of ordered) {
           setOfflineQueue(
-            updateOfflineClockItem(item.id, {
+            updateOfflineClockItem(item.clientPunchId || item.id, {
               status: "failed",
               reviewReason: e?.message || "Sync failed",
             })
           );
         }
+        return;
       }
-      setOfflineBanner("");
+
+      const byId = new Map(
+        results.map((r) => [String(r.clientPunchId || r.ClientPunchId || ""), r])
+      );
+
+      for (const item of ordered) {
+        const key = String(item.clientPunchId || item.id);
+        const result = byId.get(key);
+        const status = String(result?.status || result?.Status || "").trim();
+        const message = result?.message || result?.Message || "";
+
+        if (!result) {
+          setOfflineQueue(
+            updateOfflineClockItem(key, {
+              status: "failed",
+              reviewReason: "No sync result returned for this punch.",
+            })
+          );
+          continue;
+        }
+
+        if (status === "Accepted" || status === "Duplicate") {
+          setOfflineQueue(removeOfflineClockItem(key));
+          continue;
+        }
+
+        if (status === "NeedsReview" || status === "Conflict") {
+          // Server times were not overwritten — keep for correction flow
+          setOfflineQueue(
+            updateOfflineClockItem(key, {
+              status: "needs_review",
+              reviewReason:
+                message ||
+                "Queued punch conflicts with a later server record. Server times were not overwritten.",
+              correctionId: result.correctionId ?? result.CorrectionId ?? null,
+            })
+          );
+          continue;
+        }
+
+        // Rejected or unknown
+        setOfflineQueue(
+          updateOfflineClockItem(key, {
+            status: "failed",
+            reviewReason: message || `Sync status: ${status || "Rejected"}`,
+          })
+        );
+      }
+
+      const stillPending = listOfflineClockQueue().filter(
+        (q) => q.status === "pending" || q.status === "failed"
+      );
+      if (stillPending.length === 0) setOfflineBanner("");
       await refresh();
     } finally {
       setSyncingQueue(false);
@@ -411,10 +469,13 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       if (o && !rows.some((r) => openId != null && (r?.id ?? r?.Id) === openId)) {
         rows.unshift(o);
       }
+      let scheduleRows = [];
       try {
         const sch = await schedulesApi.entries(todayKey, todayKey);
-        setTodaySchedules(Array.isArray(sch) ? sch : []);
+        scheduleRows = Array.isArray(sch) ? sch : [];
+        setTodaySchedules(scheduleRows);
       } catch {
+        scheduleRows = [];
         setTodaySchedules([]);
       }
 
@@ -437,6 +498,19 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       });
 
       setRecent(todayRows.slice(0, 8));
+
+      // Prefer API / roster site label under the clock when available
+      const scheduleSite = scheduleRows.find((s) => s?.workLocation || s?.WorkLocation);
+      const siteFromOpen = pickSiteLabel(o);
+      const siteFromSchedule = pickSiteLabel(scheduleSite);
+      if (siteFromOpen || siteFromSchedule) {
+        setLocationCaption(siteFromOpen || siteFromSchedule);
+      } else if (o?.checkInLocationMissing || o?.CheckInLocationMissing) {
+        setLocationCaption("Location not recorded");
+      }
+      if (o?.needsReview || o?.NeedsReview) {
+        setLocationFlagged(true);
+      }
     } catch (e) {
       const msg = e?.message || "Failed to load";
       if (String(msg).includes("401") || String(msg).includes("403"))
@@ -478,6 +552,8 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
     try {
       // GPS never blocks clock — punch proceeds with null location if needed
       const location = await captureLocationForClock();
+      const clientPunchId = newClientPunchId();
+      const scheduleSite = todaySchedules.find((s) => s?.workLocation || s?.WorkLocation);
 
       if (!isOnline()) {
         setOfflineQueue(
@@ -485,6 +561,7 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
             type: "checkIn",
             note,
             location,
+            clientPunchId,
           })
         );
         setOfflineBanner(OFFLINE_SYNC_MSG);
@@ -492,7 +569,12 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
         return;
       }
 
-      await attendanceApi.checkIn(note, location);
+      const saved = await attendanceApi.checkIn(note, location, clientPunchId);
+      applyLocationCaption(
+        location ? { ok: true, location } : { ok: false, location: null },
+        { log: saved, schedule: scheduleSite }
+      );
+      if (saved?.needsReview || saved?.NeedsReview) setLocationFlagged(true);
 
       setNote("");
       setOtProjectName("");
@@ -518,6 +600,7 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
             type: "checkIn",
             note,
             location,
+            clientPunchId: newClientPunchId(),
           })
         );
         setOfflineBanner(OFFLINE_SYNC_MSG);
@@ -549,6 +632,8 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
 
       // GPS never blocks clock — punch proceeds with null location if needed
       const location = await captureLocationForClock();
+      const clientPunchId = newClientPunchId();
+      const scheduleSite = todaySchedules.find((s) => s?.workLocation || s?.WorkLocation);
 
       if (!isOnline()) {
         setOfflineQueue(
@@ -557,13 +642,19 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
             location,
             otProjectName: project,
             forceNoOt: noOt,
+            clientPunchId,
           })
         );
         setOfflineBanner(OFFLINE_SYNC_MSG);
         return;
       }
 
-      await attendanceApi.checkOut(location, project, noOt);
+      const saved = await attendanceApi.checkOut(location, project, noOt, clientPunchId);
+      applyLocationCaption(
+        location ? { ok: true, location } : { ok: false, location: null },
+        { log: saved, schedule: scheduleSite }
+      );
+      if (saved?.needsReview || saved?.NeedsReview) setLocationFlagged(true);
 
       setOtProjectName("");
       setShowOtManual(false);
@@ -608,6 +699,7 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
             location,
             otProjectName: project,
             forceNoOt: noOt,
+            clientPunchId: newClientPunchId(),
           })
         );
         setOfflineBanner(OFFLINE_SYNC_MSG);
@@ -744,22 +836,29 @@ export function ClockScreen({ onAuthError, user, embedded = false, onSummary }) 
       ) : null}
 
       {needsReviewItems.map((item) => (
-        <div key={item.id} className="we-clock-warn" role="alert">
+        <div key={item.id || item.clientPunchId} className="we-clock-warn" role="alert">
           <div className="ic"><Icon name="alert" size={18} /></div>
           <div className="txt">
             <div>Needs review</div>
             <div className="hint">
-              {item.reviewReason || "Server already has a later clock for this day. Request a correction instead of overwriting."}
+              {item.reviewReason || "Server already has a later clock for this day. Server times were not overwritten."}
             </div>
+            {item.correctionId ? (
+              <div className="hint">Correction #{item.correctionId} was filed for supervisor review.</div>
+            ) : null}
             <button
               type="button"
               className="we-clock-linkBtn"
               onClick={() => {
-                setOfflineQueue(removeOfflineClockItem(item.id));
-                setSuccess("Open Logs to request a correction for that day.");
+                setOfflineQueue(removeOfflineClockItem(item.clientPunchId || item.id));
+                setSuccess(
+                  item.correctionId
+                    ? "Conflict correction is already with your supervisor."
+                    : "Open Logs to request a correction for that day."
+                );
               }}
             >
-              Request correction
+              {item.correctionId ? "Dismiss" : "Request correction"}
             </button>
           </div>
         </div>

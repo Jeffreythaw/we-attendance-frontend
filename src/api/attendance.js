@@ -1,5 +1,18 @@
 import { apiFetch } from "./client";
 
+function normalizeLocation(location) {
+  if (!location) return null;
+  const lat = location.latitude ?? location.Latitude;
+  const lng = location.longitude ?? location.Longitude;
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  return {
+    latitude: lat,
+    longitude: lng,
+    accuracyMeters: location.accuracyMeters ?? location.AccuracyMeters ?? null,
+    capturedAt: location.capturedAt ?? location.CapturedAt ?? null,
+  };
+}
+
 export const attendanceApi = {
   open() {
     return apiFetch("/api/Attendance/open", { method: "GET" });
@@ -15,26 +28,44 @@ export const attendanceApi = {
     return apiFetch(`/api/Holidays?year=${encodeURIComponent(y)}`, { method: "GET" });
   },
 
-  // note + location
-  checkIn(note, location) {
+  // note + optional location + optional clientPunchId (idempotent / offline)
+  checkIn(note, location, clientPunchId = null) {
     return apiFetch("/api/Attendance/checkin", {
       method: "POST",
-      body: { note: (note || "").trim(), location: location ?? null },
+      body: {
+        note: (note || "").trim(),
+        location: normalizeLocation(location),
+        clientPunchId: clientPunchId || null,
+      },
     });
   },
 
-  // ✅ location + optional OT project
-  checkOut(location, otProjectName, forceNoOt = false) {
+  // ✅ location + optional OT project + optional clientPunchId
+  checkOut(location, otProjectName, forceNoOt = false, clientPunchId = null) {
     const project = (otProjectName || "").trim();
     const noOt = forceNoOt === true;
 
     return apiFetch("/api/Attendance/checkout", {
       method: "POST",
       body: {
-        location: location ?? null,
-        // send only if provided
+        location: normalizeLocation(location),
         otProjectName: !noOt && project ? project : null,
         forceNoOt: noOt ? true : null,
+        clientPunchId: clientPunchId || null,
+      },
+    });
+  },
+
+  /**
+   * Offline queue flush — POST /api/Attendance/sync
+   * punches: [{ clientPunchId, type: "CheckIn"|"CheckOut", capturedAt, note, otProjectName, forceNoOt, location }]
+   */
+  sync(punches, employeeId = null) {
+    return apiFetch("/api/Attendance/sync", {
+      method: "POST",
+      body: {
+        employeeId: employeeId ?? null,
+        punches: Array.isArray(punches) ? punches : [],
       },
     });
   },
@@ -46,6 +77,52 @@ export const attendanceApi = {
         expectedCheckOutAt,
         otProjectName: (otProjectName || "").trim(),
       },
+    });
+  },
+
+  // ---- Corrections (WE_Attendance_Policies §4) ----
+  createCorrection({ attendanceLogId, workDate, requestedCheckInAt, requestedCheckOutAt, reason }) {
+    return apiFetch("/api/Attendance/corrections", {
+      method: "POST",
+      body: {
+        attendanceLogId: attendanceLogId ?? null,
+        workDate,
+        requestedCheckInAt: requestedCheckInAt || null,
+        requestedCheckOutAt: requestedCheckOutAt || null,
+        reason: (reason || "").trim(),
+      },
+    });
+  },
+
+  myCorrections() {
+    return apiFetch("/api/Attendance/corrections/me", { method: "GET" });
+  },
+
+  listCorrections({ status, take = 200 } = {}) {
+    const qs = new URLSearchParams();
+    if (status) qs.set("status", status);
+    if (take) qs.set("take", String(take));
+    const query = qs.toString();
+    return apiFetch(query ? `/api/Attendance/corrections?${query}` : "/api/Attendance/corrections", {
+      method: "GET",
+    });
+  },
+
+  pendingCorrections() {
+    return apiFetch("/api/Attendance/corrections/pending", { method: "GET" });
+  },
+
+  approveCorrection(id) {
+    return apiFetch(`/api/Attendance/corrections/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body: {},
+    });
+  },
+
+  rejectCorrection(id, reason) {
+    return apiFetch(`/api/Attendance/corrections/${encodeURIComponent(id)}/reject`, {
+      method: "POST",
+      body: { reason: (reason || "").trim() },
     });
   },
 

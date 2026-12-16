@@ -12,6 +12,24 @@
 
 ## Entries
 
+### 2026-12-16 18:20 (Asia/Singapore)
+- Objective:
+  - Wire frontend to backend attendance policy APIs from we-attendance-backend PR #5.
+- Files changed:
+  - `src/api/attendance.js` — sync, ClientPunchId on check-in/out, corrections CRUD/review
+  - `src/utils/offlineClockQueue.js` — clientPunchId + toSyncPunch mapper
+  - `src/screens/ClockScreen.jsx` — flush queue via `POST /api/Attendance/sync`; site label preference
+  - `src/screens/HistoryScreen.jsx` — submit corrections to `/api/Attendance/corrections`
+  - `src/screens/SettingsScreen.jsx` — Supervisor leave + correction approvals (reject reason required)
+  - `src/layouts/SupervisorDesktopShell.jsx`
+  - `AI_CHANGELOG.md`
+- Validation:
+  - `npm run lint` / `npm run build` (run after edits)
+- Security notes:
+  - No secrets. No client payroll/OT recalculation.
+- Follow-up:
+  - Site/area name still prefers roster `workLocation` until backend returns a geofence label on punch responses.
+
 ### 2026-12-16 18:05 (Asia/Singapore)
 - Objective:
   - Apply Obsidian-Mind WE Design Tokens (v1.1) and Attendance Policies (v1.0) to the React attendance frontend.

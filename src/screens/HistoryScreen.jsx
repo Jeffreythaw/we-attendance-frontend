@@ -6,6 +6,16 @@ import { asMinutes, formatDurationMinutes, pickReportOtMinutes, pickReportWorked
 import "./HistoryScreen.css";
 import { Icon } from "../components/Icon";
 
+function sgLocalInputToOffsetIso(value) {
+  if (!value) return null;
+  const v = String(value).trim();
+  if (!v) return null;
+  // datetime-local → Singapore offset ISO (no DST)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return `${v}:00+08:00`;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(v)) return `${v}+08:00`;
+  return v;
+}
+
 /** Business rules (Singapore) */
 const ON_TIME_HOUR = 8;
 const ON_TIME_MINUTE = 15;
@@ -1058,18 +1068,39 @@ export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
                     {drafting ? (
                       <form
                         className="we-h-correctForm"
-                        onSubmit={(e) => {
+                        onSubmit={async (e) => {
                           e.preventDefault();
                           const reason = String(correctionDraft.reason || "").trim();
                           if (!reason) {
                             setCorrectionMsg("Reason is required.");
                             return;
                           }
-                          // Backend correction API not available yet — keep UX policy-aligned.
-                          setCorrectionMsg(
-                            "Correction request UI is ready. Backend endpoint is required before this can be submitted."
-                          );
-                          setCorrectionDraft(null);
+                          if (!correctionDraft.proposedIn && !correctionDraft.proposedOut) {
+                            setCorrectionMsg("Enter a proposed in and/or out time.");
+                            return;
+                          }
+                          setBusy(true);
+                          setCorrectionMsg("");
+                          try {
+                            await attendanceApi.createCorrection({
+                              attendanceLogId: correctionDraft.id,
+                              workDate: correctionDraft.date,
+                              requestedCheckInAt: sgLocalInputToOffsetIso(correctionDraft.proposedIn),
+                              requestedCheckOutAt: sgLocalInputToOffsetIso(correctionDraft.proposedOut),
+                              reason,
+                            });
+                            setCorrectionDraft(null);
+                            setCorrectionMsg("Correction request submitted.");
+                          } catch (err) {
+                            const msg = err?.message || "Failed to submit correction";
+                            if (String(msg).includes("401") || String(msg).includes("403")) {
+                              onAuthError?.();
+                              return;
+                            }
+                            setCorrectionMsg(msg);
+                          } finally {
+                            setBusy(false);
+                          }
                         }}
                       >
                         <div className="we-h-correctField">
@@ -1108,11 +1139,11 @@ export function HistoryScreen({ onAuthError, embedded = false, onSummary }) {
                           />
                         </div>
                         <div className="we-h-correctActions">
-                          <button type="button" className="we-btn-soft" onClick={() => setCorrectionDraft(null)}>
+                          <button type="button" className="we-btn-soft" onClick={() => setCorrectionDraft(null)} disabled={busy}>
                             Cancel
                           </button>
-                          <button type="submit" className="we-btn">
-                            Submit request
+                          <button type="submit" className="we-btn" disabled={busy}>
+                            {busy ? "Submitting…" : "Submit request"}
                           </button>
                         </div>
                       </form>
