@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatDurationMinutes, hasReportMetrics, pickReportOtMinutes, pickReportWorkedMinutes } from "../../utils/attendanceFormat";
+import { formatDurationMinutes, isLeaveRow, hasReportMetrics, pickReportOtMinutes, pickReportWorkedMinutes } from "../../utils/attendanceFormat";
 
 /** local YYYY-MM-DD (not UTC) */
 function localIsoDate(d = new Date()) {
@@ -303,7 +303,9 @@ export default function EmployeeInOutMatrix({
 
   const latestCellForEmp = useCallback((empId) => {
     if (!days || !days.length) return null;
+    const today = localIsoDate();
     for (let i = days.length - 1; i >= 0; i -= 1) {
+      if (days[i] > today) continue; // approved leave already has rows for future days
       const k = `${empId}|${days[i]}`;
       const cell = byEmpDay.get(k);
       if (cell && (cell.inAt || cell.outAt)) return cell;
@@ -336,7 +338,7 @@ export default function EmployeeInOutMatrix({
     if (!problemsOnly) return selectedEmployees;
     return selectedEmployees.filter((emp) => {
       const latest = latestCellForEmp(emp.empId);
-      if (!latest) return false;
+      if (!latest || isLeaveRow(latest.row)) return false;
       const inAt = latest?.inAt || null;
       const outAt = latest?.outAt || null;
       const badges = cellBadges(inAt, outAt);
@@ -411,9 +413,10 @@ export default function EmployeeInOutMatrix({
           <div className="we-presenceGrid">
             {visibleEmployees.map((emp) => {
               const latest = latestCellForEmp(emp.empId);
-              const inAt = latest?.inAt || null;
-              const outAt = latest?.outAt || null;
               const latestRow = latest?.row || null;
+              const onLeave = isLeaveRow(latestRow);
+              const inAt = onLeave ? null : latest?.inAt || null;
+              const outAt = onLeave ? null : latest?.outAt || null;
               const latLng = latestRow ? pickLatLng(latestRow) : null;
               const otMins = otMinutesFromRow(latestRow);
               const badges = cellBadges(inAt, outAt);
@@ -433,7 +436,7 @@ export default function EmployeeInOutMatrix({
                       <div className="we-presenceMeta">#{emp.empId}</div>
                     </div>
                     <div className={`we-presenceStatus ${state}`}>
-                      {state === "ok" ? "On Track" : state === "warn" ? "Needs Check" : state === "bad" ? "Alert" : "No Log"}
+                      {onLeave ? "On Leave" : state === "ok" ? "On Track" : state === "warn" ? "Needs Check" : state === "bad" ? "Alert" : "No Log"}
                     </div>
                   </div>
 
@@ -452,7 +455,7 @@ export default function EmployeeInOutMatrix({
 
                   <div className="we-presenceFoot">
                     <div className="we-presenceHours">
-                      Worked: <b>{hoursLabel(latestRow, inAt, outAt)}</b> • OT: <b>{otMins > 0 ? formatHm(otMins) : "—"}</b>
+                      Worked: <b>{onLeave ? "—" : hoursLabel(latestRow, inAt, outAt)}</b> • OT: <b>{otMins > 0 ? formatHm(otMins) : "—"}</b>
                     </div>
                     <div className="we-presenceActions">
                       {latLng ? (
