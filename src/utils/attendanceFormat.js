@@ -3,6 +3,12 @@ export function asMinutes(value) {
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
 }
 
+/** Approved leave is stored as attendance rows (08:00 to 17:00/13:30, future days included), not real punches. */
+export function isLeaveRow(row) {
+  const note = String(row?.note ?? row?.Note ?? "").trim().toUpperCase();
+  return note === "PAID LEAVE" || note === "UNPAID LEAVE";
+}
+
 export function formatDurationMinutes(mins) {
   const m = asMinutes(mins);
   const h = Math.floor(m / 60);

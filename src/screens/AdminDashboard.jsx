@@ -7,6 +7,7 @@ import {
   hasReportMetrics,
   pickReportMonFriOtMinutes,
   pickReportOtMinutes,
+  isLeaveRow,
   pickReportOvernightOtMinutes,
   pickReportSatOtMinutes,
   pickReportSunPhOtMinutes,
@@ -396,7 +397,7 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
 
   const dashboardActivity = useMemo(() => {
     return recentActivity
-      .filter((row) => row?.checkInAt)
+      .filter((row) => row?.checkInAt && !isLeaveRow(row))
       .sort((a, b) => new Date(b.checkInAt).getTime() - new Date(a.checkInAt).getTime());
   }, [recentActivity]);
 
