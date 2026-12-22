@@ -188,6 +188,9 @@
 
 .we-admin-content .we-admin-root .we-admin-bg { display: none; }
 
+/* These screen backgrounds are position: fixed and would cover the sidebar and its buttons. */
+.we-admin-content :where(.we-clock-bg, .we-h-bg) { display: none; }
+
 .we-admin-content .we-admin-root .we-admin-wrap {
   width: 100%;
   padding: 0;
