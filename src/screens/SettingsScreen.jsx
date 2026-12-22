@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { leaveApi } from "../api/leave";
 import { attendanceApi } from "../api/attendance";
 import { apiFetch } from "../api/client";
+import { compressImageToLimit } from "../utils/compressImage";
 import { fmtDateTime } from "../utils/datetime";
 
 const REQUIRED_ATTACH_CODES = new Set(["MC", "HL", "CCL", "ML", "PL"]);
@@ -22,6 +23,8 @@ export function SettingsScreen({
   const isSupervisor = role === "supervisor";
   // Backend: Admin,Supervisor can approve/reject leave and corrections
   const canReview = isAdmin || isSupervisor;
+  // Supervisors take leave too; only Admin has no personal leave
+  const canApply = !isAdmin;
   const defaultTab =
     initialTab || (canReview ? (showAccountTab ? "account" : "leave") : "leave");
   const [settingsTab, setSettingsTab] = useState(defaultTab);
@@ -40,6 +43,7 @@ export function SettingsScreen({
 
   // admin/supervisor approvals
   const [lrBusy, setLrBusy] = useState(false);
+  const [lrErr, setLrErr] = useState("");
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [lrStatus, setLrStatus] = useState("Pending");
   const [rejectReason, setRejectReason] = useState("");
@@ -63,8 +67,7 @@ export function SettingsScreen({
     let active = true;
     async function load() {
       try {
-        if (canReview) {
-          // Reviewers use approvals lists, not personal apply form
+        if (!canApply) {
           setTypes([]);
           setMyLeaves([]);
           return;
@@ -80,7 +83,7 @@ export function SettingsScreen({
     }
     load();
     return () => { active = false; };
-  }, [canReview]);
+  }, [canApply]);
 
   const selectedType = useMemo(
     () => types.find((t) => String(t.id) === String(leaveTypeId)) || null,
@@ -94,19 +97,18 @@ export function SettingsScreen({
   async function reloadLeaves() {
     const m = await leaveApi.myLeaves();
     setMyLeaves(Array.isArray(m) ? m : []);
+    if (canReview) await loadLeaveRequests();
   }
 
   async function applyLeave(e) {
     e.preventDefault();
+    const form = e.currentTarget;
     setLeaveErr("");
     setLeaveNotice("");
     if (!leaveTypeId) return setLeaveErr("Please select leave type.");
     if (!startDate || !endDate) return setLeaveErr("Please select start/end date.");
     if (!reason.trim()) return setLeaveErr("Please enter the reason for leave.");
     if (requiresAttachment && !file) return setLeaveErr("Attachment required for this leave type.");
-    if (file && file.size > MAX_LEAVE_ATTACHMENT_BYTES) {
-      return setLeaveErr("Attachment too large. Max 2MB.");
-    }
     if (file) {
       const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
       if (!ALLOWED_LEAVE_ATTACHMENT_EXT.has(ext)) {
@@ -117,12 +119,17 @@ export function SettingsScreen({
     setLeaveBusy(true);
     try {
       if (file) {
+        const attachment = await compressImageToLimit(file, MAX_LEAVE_ATTACHMENT_BYTES);
+        if (attachment.size > MAX_LEAVE_ATTACHMENT_BYTES) {
+          setLeaveErr("Attachment too large. Max 2MB.");
+          return;
+        }
         await leaveApi.applyWithFile({
           leaveTypeId: Number(leaveTypeId),
           startDate,
           endDate,
           reason,
-          file,
+          file: attachment,
         });
       } else {
         await leaveApi.apply({
@@ -138,6 +145,7 @@ export function SettingsScreen({
       setEndDate("");
       setReason("");
       setFile(null);
+      form.reset(); // the file input is uncontrolled and would keep showing the old file name
       await reloadLeaves();
       setLeaveNotice("Leave request submitted for approval.");
     } catch (e2) {
@@ -160,8 +168,8 @@ export function SettingsScreen({
     }
   }
 
-  async function downloadLeaveAttachmentCommon(id, onNotFoundReload, fallbackName) {
-    setLeaveErr("");
+  async function downloadLeaveAttachmentCommon(id, onNotFoundReload, fallbackName, setErr = setLeaveErr) {
+    setErr("");
     try {
       const { blob, contentDisposition } = await leaveApi.downloadAttachment(id);
       const cd = contentDisposition || "";
@@ -188,7 +196,7 @@ export function SettingsScreen({
       URL.revokeObjectURL(url);
     } catch (e2) {
       const msg = e2?.message || "Failed to download attachment";
-      setLeaveErr(msg);
+      setErr(msg);
       if (String(msg).toLowerCase().includes("not found")) {
         await onNotFoundReload?.();
       }
@@ -196,7 +204,7 @@ export function SettingsScreen({
   }
 
   async function loadLeaveRequests() {
-    setLeaveErr("");
+    setLrErr("");
     setLrBusy(true);
     try {
       const status = lrStatus === "All" ? "" : lrStatus;
@@ -207,7 +215,7 @@ export function SettingsScreen({
       setLeaveRequests(Array.isArray(data) ? data : []);
     } catch (e) {
       const msg = e?.message || "Failed to load leave requests";
-      setLeaveErr(msg);
+      setLrErr(msg);
     } finally {
       setLrBusy(false);
     }
@@ -215,14 +223,14 @@ export function SettingsScreen({
 
   async function approveLeave(id) {
     if (!id) return;
-    setLeaveErr("");
+    setLrErr("");
     setLrBusy(true);
     try {
       await apiFetch(`/api/LeaveRequests/${id}/approve`, { method: "POST", auth: true, body: {} });
       await loadLeaveRequests();
     } catch (e) {
       const msg = e?.message || "Failed to approve leave";
-      setLeaveErr(msg);
+      setLrErr(msg);
     } finally {
       setLrBusy(false);
     }
@@ -230,8 +238,8 @@ export function SettingsScreen({
 
   async function rejectLeave(id) {
     if (!id) return;
-    setLeaveErr("");
-    if (!rejectReason.trim()) return setLeaveErr("Please enter a rejection reason.");
+    setLrErr("");
+    if (!rejectReason.trim()) return setLrErr("Please enter a rejection reason.");
     setLrBusy(true);
     try {
       await apiFetch(`/api/LeaveRequests/${id}/reject`, {
@@ -244,7 +252,7 @@ export function SettingsScreen({
       await loadLeaveRequests();
     } catch (e) {
       const msg = e?.message || "Failed to reject leave";
-      setLeaveErr(msg);
+      setLrErr(msg);
     } finally {
       setLrBusy(false);
     }
@@ -306,14 +314,14 @@ export function SettingsScreen({
   }, [canReview]);
 
   useEffect(() => {
-    if (!onSummary || canReview) return;
+    if (!onSummary || !canApply) return;
     const count = (st) => myLeaves.filter((r) => String(r?.status || "Pending") === st).length;
     onSummary([
       { label: "Pending", value: String(count("Pending")) },
       { label: "Approved", value: String(count("Approved")) },
       { label: "Requests", value: String(myLeaves.length) },
     ]);
-  }, [onSummary, canReview, myLeaves]);
+  }, [onSummary, canApply, myLeaves]);
 
   return (
     <div className={`we-s-root ${embedded ? "is-embedded" : ""}`}>
@@ -359,7 +367,7 @@ export function SettingsScreen({
               className={`we-s-tab ${settingsTab === "leave" ? "is-active" : ""}`}
               onClick={() => setSettingsTab("leave")}
             >
-              {canReview ? "Approvals" : "Leave"}
+              {!canReview ? "Leave" : canApply ? "Leave & Approvals" : "Approvals"}
             </button>
           ) : null}
         </div>
@@ -389,7 +397,7 @@ export function SettingsScreen({
         </div>
       ) : null}
 
-      {settingsTab === "leave" && !canReview ? (
+      {settingsTab === "leave" && canApply ? (
         <div className="we-s-grid">
           <div className="we-glass-card">
             <div className="we-s-cardTitle">Apply Leave</div>
@@ -431,7 +439,7 @@ export function SettingsScreen({
                 />
               </label>
 
-              <div className="we-s-hint we-s-span2">Medical, hospitalisation, childcare, maternity and paternity leave require a document. Max 2MB: PDF, JPG or PNG.</div>
+              <div className="we-s-hint we-s-span2">Medical, hospitalisation, childcare, maternity and paternity leave require a document: PDF, JPG or PNG. Large photos are reduced automatically; PDFs can be up to 2MB.</div>
 
               <button className="we-s-apply we-s-span2" type="submit" disabled={leaveBusy}>
                 {leaveBusy ? "Submitting…" : "Apply Leave"}
@@ -505,7 +513,7 @@ export function SettingsScreen({
               </button>
             </div>
 
-            {leaveErr ? <div className="we-s-error">{leaveErr}</div> : null}
+            {lrErr ? <div className="we-s-error">{lrErr}</div> : null}
 
             {leaveRequests.length === 0 ? (
               <div className="we-s-empty">No requests.</div>
@@ -516,6 +524,7 @@ export function SettingsScreen({
                   const lt = r?.leaveTypeCode
                     ? `${r.leaveTypeCode} - ${r.leaveTypeName ?? ""}`.trim()
                     : r?.leaveTypeName || `LeaveType #${r?.leaveTypeId ?? "?"}`;
+                  const isOwn = user?.employeeId != null && String(r?.employeeId) === String(user.employeeId);
                   return (
                     <div key={r.id} className="we-s-leaveItem">
                       <div className="we-s-leaveTop">
@@ -529,12 +538,16 @@ export function SettingsScreen({
 
                       <div className="we-s-leaveActions">
                         {r.hasAttachment ? (
-                          <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests, r.attachmentFileName || r.AttachmentFileName)}>
+                          <button type="button" className="we-s-btn" onClick={() => downloadLeaveAttachmentCommon(r.id, loadLeaveRequests, r.attachmentFileName || r.AttachmentFileName, setLrErr)}>
                             Download attachment
                           </button>
                         ) : null}
 
-                        {String(r.status || "Pending") === "Pending" ? (
+                        {isOwn && String(r.status || "Pending") === "Pending" ? (
+                          <span className="we-s-hint">Your own request. Another supervisor or an admin must review it.</span>
+                        ) : null}
+
+                        {!isOwn && String(r.status || "Pending") === "Pending" ? (
                           <>
                             <button className="we-s-btn" onClick={() => approveLeave(r.id)} disabled={lrBusy}>
                               Approve

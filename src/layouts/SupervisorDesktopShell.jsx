@@ -21,8 +21,8 @@ export default function SupervisorDesktopShell({ user, logout }) {
   return (
     <div className="we-admin-shell">
       <AppBackground />
-      <div className="we-admin-wrap">
-        <div className="we-admin-top">
+      <div className="we-admin-shellWrap">
+        <aside className="we-admin-top">
           <div className="we-admin-brand">
             <img src={weWordmark} alt="WE Engineering" className="we-admin-brandMark" />
             <div className="we-admin-user">
@@ -31,7 +31,7 @@ export default function SupervisorDesktopShell({ user, logout }) {
             </div>
           </div>
 
-          <div className="we-admin-tabs">
+          <nav className="we-admin-tabs" aria-label="Main navigation">
             <button
               type="button"
               className={`we-admin-tab ${tab === "clock" ? "is-active" : ""}`}
@@ -53,7 +53,7 @@ export default function SupervisorDesktopShell({ user, logout }) {
             >
               Settings
             </button>
-          </div>
+          </nav>
 
           <div className="we-admin-actions">
             <ThemeModeSwitch theme={theme} setTheme={setTheme} />
@@ -62,7 +62,7 @@ export default function SupervisorDesktopShell({ user, logout }) {
               <span>Log out</span>
             </button>
           </div>
-        </div>
+        </aside>
 
         <div className="we-admin-content">
           {tab === "clock" && <ClockScreen onAuthError={onAuthError} user={user} />}
