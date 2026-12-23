@@ -164,6 +164,18 @@
 }
 .we-admin-hint{ font-size:12px; opacity:.75; white-space:nowrap; }
 .we-admin-searchRow{ margin-bottom:12px; }
+
+/* Holidays */
+.we-admin-yearNav{ display:flex; gap:8px; flex-shrink:0; }
+.we-admin-yearNav button{ white-space:nowrap; min-height:44px; }
+.we-admin-holidayList{ display:grid; gap:8px; }
+.we-admin-holidayList .we-admin-row{ position:relative; }
+.we-admin-holidayList .we-admin-name{ font-size:14px; font-weight:800; }
+.we-admin-holidayList .we-admin-meta2{ display:flex; gap:6px; margin-top:2px; font-size:13px; color: var(--we-muted); }
+.we-admin-holidayList .we-admin-rowTop .we-btn-soft{ position:absolute; top:50%; right:10px; transform:translateY(-50%); width:auto; min-height:44px; }
+.we-admin-holidayList .we-admin-rowTop, .we-admin-holidayList .we-admin-meta2{ padding-right:90px; }
+.we-admin-holidayNote{ grid-column: 1 / -1; font-size:12px; font-weight:700; color: var(--we-text); padding:10px 12px; border-radius:12px; border:1px solid var(--we-border); background: var(--we-surface-2); }
+.we-admin-holidayConfirm{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:12px; font-weight:700; color: var(--we-text); }
 .we-admin-empty{ font-size:13px; opacity:.8; }
 
 /* Pills */

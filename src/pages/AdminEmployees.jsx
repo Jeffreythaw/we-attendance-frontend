@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import { createEmployee, listEmployees } from "../api/employees";
 import { createUser, listUsers, patchUser } from "../api/users";
 import { apiFetch } from "../api/client";
+import { holidaysApi } from "../api/holidays";
 import "./AdminEmployees.css";
 
 import EmployeesGrid from "../components/employees/EmployeesGrid";
 
 const ENDPOINTS = {
-  holidays: "/api/Holidays",
   leaveTypes: "/api/LeaveTypes",
   leaveRequests: "/api/LeaveRequests",
   approveLeave: (id) => `/api/LeaveRequests/${id}/approve`,
@@ -30,6 +30,12 @@ function fmtDateTime(v) {
 function fmtDateOnly(v) {
   if (!v) return "—";
   return String(v);
+}
+
+// Weekday of a "YYYY-MM-DD" date, independent of the browser's timezone.
+function weekdayOf(isoDate) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-SG", { weekday: "long", timeZone: "UTC" });
 }
 
 function emptyToNull(s) {
@@ -422,15 +428,19 @@ export default function AdminEmployees({ onAuthError }) {
   // 2) HOLIDAYS
   // ============================================================
   const [holidays, setHolidays] = useState([]);
+  const [holidayYear, setHolidayYear] = useState(() => new Date().getFullYear());
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayName, setHolidayName] = useState("");
+  const [holidayToDelete, setHolidayToDelete] = useState(null);
 
-  async function loadHolidays() {
+  async function loadHolidays(year = holidayYear) {
     setLoading(true);
     setMsg("");
+    setHolidayToDelete(null);
     try {
-      const data = await apiFetch(ENDPOINTS.holidays, { method: "GET" });
+      const data = await holidaysApi.list(year);
       setHolidays(Array.isArray(data) ? data : []);
+      setHolidayYear(year);
     } catch (e) {
       handleErr(e, "Failed to load holidays");
     } finally {
@@ -445,16 +455,21 @@ export default function AdminEmployees({ onAuthError }) {
     if (!holidayDate) return setMsg("Holiday date is required");
     if (!holidayName.trim()) return setMsg("Holiday name is required");
 
+    const year = Number(holidayDate.slice(0, 4));
     setLoading(true);
     try {
-      await apiFetch(ENDPOINTS.holidays, {
-        method: "POST",
-        body: { date: holidayDate, name: holidayName.trim() },
-      });
+      // The date is unique in the database, so check it first to show a clear message.
+      const existing = ((await holidaysApi.list(year)) || []).find((h) => h.date === holidayDate);
+      if (existing) {
+        await loadHolidays(year);
+        setMsg(`${holidayDate} is already a holiday (${existing.name || "no name"})`);
+        return;
+      }
+      await holidaysApi.create({ date: holidayDate, name: holidayName });
       setHolidayDate("");
       setHolidayName("");
-      await loadHolidays();
-      setMsg("✅ Holiday added");
+      await loadHolidays(year);
+      setMsg(`✅ Holiday added to ${year}`);
     } catch (e2) {
       handleErr(e2, "Add holiday failed");
     } finally {
@@ -467,7 +482,7 @@ export default function AdminEmployees({ onAuthError }) {
     setLoading(true);
     setMsg("");
     try {
-      await apiFetch(`${ENDPOINTS.holidays}/${id}`, { method: "DELETE" });
+      await holidaysApi.remove(id);
       await loadHolidays();
       setMsg("✅ Holiday deleted");
     } catch (e) {
@@ -1092,19 +1107,35 @@ export default function AdminEmployees({ onAuthError }) {
                 </div>
               </label>
 
+              {weekdayOf(holidayDate) === "Sunday" ? (
+                <div className="we-admin-holidayNote">
+                  This date is a Sunday. In Singapore the next Monday is also a public holiday, so add that Monday too.
+                </div>
+              ) : null}
+
               <button className="we-btn we-btn--save" disabled={loading}>{loading ? "Saving…" : "Add Holiday"}</button>
             </form>
           </div>
 
           <div className="we-admin-card">
             <div className="we-admin-listHead">
-              <div className="we-admin-cardTitle">Holidays ({holidays.length})</div>
-              <span className="we-admin-hint">Used to compute PH work / leave</span>
+              <div>
+                <div className="we-admin-cardTitle">Holidays in {holidayYear} ({holidays.length})</div>
+                <span className="we-admin-hint">Used to compute PH work / leave</span>
+              </div>
+              <div className="we-admin-yearNav" role="group" aria-label="Holiday year">
+                <button type="button" className="we-btn-soft" onClick={() => loadHolidays(holidayYear - 1)} disabled={loading} aria-label={`Show ${holidayYear - 1}`}>
+                  ‹ {holidayYear - 1}
+                </button>
+                <button type="button" className="we-btn-soft" onClick={() => loadHolidays(holidayYear + 1)} disabled={loading} aria-label={`Show ${holidayYear + 1}`}>
+                  {holidayYear + 1} ›
+                </button>
+              </div>
             </div>
 
-            <div className="we-admin-list">
+            <div className="we-admin-list we-admin-holidayList">
               {holidays.length === 0 ? (
-                <div className="we-admin-empty">{loading ? "Loading…" : "No holidays yet."}</div>
+                <div className="we-admin-empty">{loading ? "Loading…" : `No holidays in ${holidayYear} yet.`}</div>
               ) : (
                 holidays
                   .slice()
@@ -1113,15 +1144,30 @@ export default function AdminEmployees({ onAuthError }) {
                     <div key={h.id} className="we-admin-row">
                       <div className="we-admin-rowTop">
                         <div className="we-admin-name">{h.name || "(no name)"}</div>
-                        <button className="we-btn-soft we-btn--delete" onClick={() => deleteHoliday(h.id)} disabled={loading}>
-                          Delete
-                        </button>
+                        {holidayToDelete === h.id ? null : (
+                          <button type="button" className="we-btn-soft we-btn--delete" onClick={() => setHolidayToDelete(h.id)} disabled={loading}>
+                            Delete
+                          </button>
+                        )}
                       </div>
                       <div className="we-admin-meta2">
-                        <span>Date: {fmtDateOnly(h.date)}</span>
+                        <span>{fmtDateOnly(h.date)}</span>
                         <span className="we-admin-dot">•</span>
-                        <span>ID: {h.id}</span>
+                        <span>{weekdayOf(h.date)}</span>
                       </div>
+                      {holidayToDelete === h.id ? (
+                        <div className="we-admin-holidayConfirm" role="alert">
+                          <span>Delete this holiday? OT and salary for this date will be recalculated without it.</span>
+                          <div className="we-admin-yearNav">
+                            <button type="button" className="we-btn-soft" onClick={() => setHolidayToDelete(null)} disabled={loading}>
+                              Keep
+                            </button>
+                            <button type="button" className="we-btn-soft we-btn--delete" onClick={() => deleteHoliday(h.id)} disabled={loading}>
+                              Yes, delete
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ))
               )}
