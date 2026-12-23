@@ -70,6 +70,21 @@ function toneClassForEntry(entry) {
   return `tone-${tone}`;
 }
 
+// Workers on the same job (date, time, location, title, note) share one card.
+function shiftId(e) {
+  return JSON.stringify([e?.workDate, e?.startTime, e?.endTime, String(e?.workLocation || "").trim(), e?.workTitle || "", e?.note || ""]);
+}
+
+function groupShifts(list) {
+  const map = new Map();
+  for (const e of list) {
+    const groupId = shiftId(e);
+    if (!map.has(groupId)) map.set(groupId, { ...e, groupId, entries: [] });
+    map.get(groupId).entries.push(e);
+  }
+  return Array.from(map.values());
+}
+
 export default function ScheduleCalendarTab({ user, onAuthError, embedded = false, onSummary }) {
   const role = String(user?.role || "").toLowerCase();
   const isAdmin = role === "admin";
@@ -155,10 +170,7 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(e);
     }
-    return Array.from(map.entries()).map(([location, list]) => {
-      const workerNames = Array.from(new Set(list.map((x) => x.employeeName).filter(Boolean)));
-      return { location, workerNames, list };
-    });
+    return Array.from(map.entries()).map(([location, list]) => ({ location, shifts: groupShifts(list) }));
   }, [selectedEntries]);
 
   async function loadEmployees() {
@@ -234,28 +246,40 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
     }
   }
 
-  async function removeEntry(id) {
-    if (!canEditEntries) return;
+  // The API changes one entry per call, so a shared card loops over its workers.
+  async function changeEntries(entries, change, failMessage) {
+    setEditBusy(true);
+    setErr("");
+    let failed = "";
     try {
-      await schedulesApi.deleteEntry(id);
-      await loadEntries();
+      for (const entry of entries) await change(entry);
+      cancelEdit();
     } catch (e) {
-      const msg = e?.message || "Failed to delete schedule";
-      if (String(msg).includes("401") || String(msg).includes("403")) return onAuthError?.();
-      setErr(msg);
+      failed = e?.message || failMessage;
+      if (failed.includes("401") || failed.includes("403")) return onAuthError?.();
+    } finally {
+      setEditBusy(false);
     }
+    await loadEntries();
+    if (failed) setErr(failed);
   }
 
-  function startEdit(entry) {
-    setEditingId(entry.id);
+  function removeEntries(shift, entries) {
+    if (!canEditEntries) return;
+    const who = entries.length === 1 ? entries[0].employeeName : `all ${entries.length} workers`;
+    if (!window.confirm(`Remove ${who} from "${shift.workTitle || "Work"}" on ${shift.workDate}?`)) return;
+    changeEntries(entries, (entry) => schedulesApi.deleteEntry(entry.id), "Failed to delete schedule");
+  }
+
+  function startEdit(shift) {
+    setEditingId(shift.groupId);
     setEditingDraft({
-      employeeId: entry.employeeId,
-      workDate: entry.workDate,
-      startTime: entry.startTime,
-      endTime: entry.endTime,
-      workLocation: entry.workLocation || "",
-      workTitle: entry.workTitle || "",
-      note: entry.note || "",
+      workDate: shift.workDate,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      workLocation: shift.workLocation || "",
+      workTitle: shift.workTitle || "",
+      note: shift.note || "",
     });
   }
 
@@ -264,34 +288,17 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
     setEditingDraft(null);
   }
 
-  async function saveEdit() {
-    if (!editingId || !editingDraft) return;
+  function saveEdit(shift) {
+    if (!editingDraft) return;
     if (!editingDraft.startTime || !editingDraft.endTime) {
       setErr("Start and End times are required.");
       return;
     }
-
-    setEditBusy(true);
-    setErr("");
-    try {
-      await schedulesApi.updateEntry(editingId, {
-        employeeId: Number(editingDraft.employeeId),
-        workDate: editingDraft.workDate,
-        startTime: editingDraft.startTime,
-        endTime: editingDraft.endTime,
-        workLocation: editingDraft.workLocation,
-        workTitle: editingDraft.workTitle,
-        note: editingDraft.note,
-      });
-      cancelEdit();
-      await loadEntries();
-    } catch (e) {
-      const msg = e?.message || "Failed to update schedule";
-      if (String(msg).includes("401") || String(msg).includes("403")) return onAuthError?.();
-      setErr(msg);
-    } finally {
-      setEditBusy(false);
-    }
+    changeEntries(
+      shift.entries,
+      (entry) => schedulesApi.updateEntry(entry.id, { ...editingDraft, employeeId: Number(entry.employeeId) }),
+      "Failed to update schedule"
+    );
   }
 
   useEffect(() => {
@@ -361,7 +368,8 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
               return <div key={`empty-${idx}`} className="we-cal-day is-empty" aria-hidden="true" />;
             }
             const dayEntries = byDay.get(d.iso) || [];
-            const dayChips = dayEntries.slice(0, 2);
+            const dayShifts = groupShifts(dayEntries);
+            const dayChips = dayShifts.slice(0, 2);
             const selected = d.iso === selectedDay;
             return (
               <button
@@ -377,12 +385,12 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
                 {dayChips.length > 0 ? (
                   <div className="we-cal-dayRows">
                     {dayChips.map((e) => (
-                      <div key={e.id} className={`we-cal-chip ${toneClassForEntry(e)}`}>
+                      <div key={e.groupId} className={`we-cal-chip ${toneClassForEntry(e)}`}>
                         {e.workLocation || e.workTitle || "Work"}
                       </div>
                     ))}
-                    {dayEntries.length > dayChips.length ? (
-                      <div className="we-cal-more">+{dayEntries.length - dayChips.length} more</div>
+                    {dayShifts.length > dayChips.length ? (
+                      <div className="we-cal-more">+{dayShifts.length - dayChips.length} more</div>
                     ) : null}
                   </div>
                 ) : null}
@@ -404,11 +412,10 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
             selectedByLocation.map((group, groupIdx) => (
               <div key={group.location} className={`we-cal-item we-cal-locCard tone-${groupIdx % CAL_TONE_COUNT}`}>
                 <div><b>Location:</b> {group.location}</div>
-                <div><b>Workers:</b> {group.workerNames.join(", ") || "-"}</div>
                 <div className="we-cal-list">
-                  {group.list.map((e) => (
-                    <div key={e.id} className={`we-cal-item we-cal-entryCard ${toneClassForEntry(e)}`}>
-                      {editingId === e.id && editingDraft ? (
+                  {group.shifts.map((shift) => (
+                    <div key={shift.groupId} className={`we-cal-item we-cal-entryCard ${toneClassForEntry(shift)}`}>
+                      {editingId === shift.groupId && editingDraft ? (
                         <div className="we-cal-editWrap">
                           <div className="we-cal-editGrid">
                             <label className="we-clock-label">Date
@@ -452,8 +459,8 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
                             </label>
                           </div>
                           <div className="we-cal-rowBtns">
-                            <button type="button" className="we-btn we-btn--save" onClick={saveEdit} disabled={editBusy}>
-                              {editBusy ? "Saving..." : "Save"}
+                            <button type="button" className="we-btn we-btn--save" onClick={() => saveEdit(shift)} disabled={editBusy}>
+                              {editBusy ? "Saving..." : shift.entries.length > 1 ? `Save for ${shift.entries.length} workers` : "Save"}
                             </button>
                             <button type="button" className="we-btn-soft" onClick={cancelEdit} disabled={editBusy}>
                               Cancel
@@ -462,13 +469,23 @@ export default function ScheduleCalendarTab({ user, onAuthError, embedded = fals
                         </div>
                       ) : (
                         <>
-                          <div><b>{e.startTime} - {e.endTime}</b> • {e.employeeName}</div>
-                          <div>{e.workTitle || "Work"}</div>
-                          {e.note ? <div>Note: {e.note}</div> : null}
+                          <div><b>{shift.startTime} - {shift.endTime}</b> • {shift.workTitle || "Work"}</div>
+                          {shift.note ? <div>Note: {shift.note}</div> : null}
+                          <div className="we-cal-workerCount">Workers ({shift.entries.length})</div>
+                          <div className="we-cal-workerChips">
+                            {shift.entries.map((entry) => (
+                              <span key={entry.id} className="we-cal-workerChip">
+                                {entry.employeeName}
+                                {canEditEntries ? (
+                                  <button type="button" onClick={() => removeEntries(shift, [entry])} disabled={editBusy} aria-label={`Remove ${entry.employeeName}`}>×</button>
+                                ) : null}
+                              </span>
+                            ))}
+                          </div>
                           {canEditEntries ? (
                             <div className="we-cal-rowBtns">
-                              <button type="button" className="we-btn-soft we-btn--edit" onClick={() => startEdit(e)}>Edit</button>
-                              <button type="button" className="we-btn danger we-btn--delete" onClick={() => removeEntry(e.id)}>Delete</button>
+                              <button type="button" className="we-btn-soft we-btn--edit" onClick={() => startEdit(shift)} disabled={editBusy}>{shift.entries.length > 1 ? "Edit all" : "Edit"}</button>
+                              <button type="button" className="we-btn danger we-btn--delete" onClick={() => removeEntries(shift, shift.entries)} disabled={editBusy}>{shift.entries.length > 1 ? "Delete all" : "Delete"}</button>
                             </div>
                           ) : null}
                         </>
