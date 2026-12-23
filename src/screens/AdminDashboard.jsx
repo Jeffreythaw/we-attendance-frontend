@@ -401,6 +401,15 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
       .sort((a, b) => new Date(b.checkInAt).getTime() - new Date(a.checkInAt).getTime());
   }, [recentActivity]);
 
+  // Approved leave is stored as attendance rows, future days included: show it only up to today.
+  const recentRows = useMemo(() => {
+    const today = localIsoDate(new Date());
+    return recentActivity
+      .filter((row) => row?.checkInAt && (!isLeaveRow(row) || toDateKey(row.checkInAt) <= today))
+      .sort((a, b) => new Date(b.checkInAt).getTime() - new Date(a.checkInAt).getTime())
+      .slice(0, 5);
+  }, [recentActivity]);
+
   const dailyAttendance = useMemo(() => new Map(
     (summary?.dailyAttendance || []).map((day) => [String(day.date).slice(0, 10), Number(day.present) || 0])
   ), [summary]);
@@ -698,7 +707,7 @@ export default function AdminDashboard({ onAuthError, user, onNavigate }) {
 
           <section className="we-glass-card we-ref-recent">
             <div className="we-ref-cardHead"><div className="we-admin-sectionTitle">Recent attendance</div><button type="button" onClick={() => setViewMode("attendance")}>View all</button></div>
-            <div className="we-ref-tableWrap"><table><thead><tr><th>Employee</th><th>Clock in</th><th>Clock out</th><th>Status</th><th /></tr></thead><tbody>{dashboardActivity.slice(0, 4).map((row) => { const employee = employeeMap.get(Number(row.employeeId)); const name = row.employeeName || employee?.name || `Employee #${row.employeeId}`; return <tr key={row.id}><td><span className="we-ref-person">{name.slice(0, 1).toUpperCase()}</span><div><strong>{name}</strong><small>{employee?.department || "Employee"}</small></div></td><td>{formatTimeOnly(row.checkInAt)}</td><td>{formatTimeOnly(row.checkOutAt)}</td><td><span className={`we-ref-status ${row.checkOutAt ? "complete" : "open"}`}>{row.checkOutAt ? "Completed" : "Clocked in"}</span></td><td><button type="button" className="we-ref-view" onClick={() => openEdit(row)}>View</button></td></tr>; })}</tbody></table>{dashboardActivity.length === 0 ? <div className="we-admin-empty">No attendance records in this period.</div> : null}</div>
+            <div className="we-ref-tableWrap"><table><thead><tr><th>Employee</th><th>Clock in</th><th>Clock out</th><th>Status</th><th /></tr></thead><tbody>{recentRows.map((row) => { const onLeave = isLeaveRow(row); const employee = employeeMap.get(Number(row.employeeId)); const name = row.employeeName || employee?.name || `Employee #${row.employeeId}`; return <tr key={row.id}><td><span className="we-ref-person">{name.slice(0, 1).toUpperCase()}</span><div><strong>{name}</strong><small>{employee?.department || "Employee"}</small></div></td><td>{onLeave ? "—" : formatTimeOnly(row.checkInAt)}</td><td>{onLeave ? "—" : formatTimeOnly(row.checkOutAt)}</td><td><span className={`we-ref-status ${onLeave ? "leave" : row.checkOutAt ? "complete" : "open"}`}>{onLeave ? "On leave" : row.checkOutAt ? "Completed" : "Clocked in"}</span></td><td><button type="button" className="we-ref-view" onClick={() => openEdit(row)}>View</button></td></tr>; })}</tbody></table>{recentRows.length === 0 ? <div className="we-admin-empty">No attendance records in this period.</div> : null}</div>
           </section>
 
           <details className="we-glass-card we-admin-preapprove we-ref-preapprove">
